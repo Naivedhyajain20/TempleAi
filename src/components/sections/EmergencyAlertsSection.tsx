@@ -1,122 +1,342 @@
-import { AlertTriangle, Bell, Phone, Radio as RadioIcon, Shield } from "lucide-react";
+import { useState,useEffect } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ShieldAlert, AlertTriangle, HeartPulse, CircleCheck, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SPRING_SNAPPY, SECTION_TRANSITION } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+interface DrillIncident {
+  id: string;
+  title: string;
+  severity: "Critical" | "Elevated" | "Medical";
+  zone: string;
+  time: string;
+  assignedTeam: string;
+  status: "Open Drill" | "Acknowledged";
+  summary: string;
+  actionGuide: string;
+}
+
+const INITIAL_DRILLS: DrillIncident[] = [
+  {
+    id: "DRILL-101",
+    title: "Gate 1 Crowd Bottleneck",
+    severity: "Critical",
+    zone: "East Gate Approach",
+    time: "19:31",
+    assignedTeam: "Security Team A",
+    status: "Open Drill",
+    summary:
+      "Simulated inflow spike exceeding 85% gate corridor capacity ahead of evening Sandhya Aarti.",
+    actionGuide:
+      "Open North Gate overflow lane and instruct queue stewards to pause new entry for 4 minutes.",
+  },
+  {
+    id: "DRILL-102",
+    title: "Wheelchair Medical Escort",
+    severity: "Medical",
+    zone: "South Exit Ramp",
+    time: "19:24",
+    assignedTeam: "First-Aid Unit 2",
+    status: "Open Drill",
+    summary:
+      "Simulated heat exhaustion report near the shaded resting bench outside the South Exit ramp.",
+    actionGuide:
+      "Dispatch First-Aid Unit 2 with hydration kit and clear wheelchair access from South Gate.",
+  },
+  {
+    id: "DRILL-103",
+    title: "Prasad Hall Queue Spillover",
+    severity: "Elevated",
+    zone: "Prasad Counter West",
+    time: "19:12",
+    assignedTeam: "Steward Squad B",
+    status: "Acknowledged",
+    summary:
+      "Simulated line overlap between Prasad distribution and drinking water kiosks.",
+    actionGuide:
+      "Maintain rope stanchion split and direct exiting devotees toward Triveni Promenade.",
+  },
+];
 
 const EmergencyAlertsSection = () => {
-  const alertFeatures = [
-    {
-      icon: AlertTriangle,
-      title: "Crowd Surge Detection",
-      description: "AI detects abnormal crowd movements instantly",
-      responseTime: "< 3 seconds",
-    },
-    {
-      icon: Shield,
-      title: "Stampede Risk Warnings",
-      description: "Early warning system prevents dangerous situations",
-      responseTime: "< 5 seconds",
-    },
-    {
-      icon: Phone,
-      title: "Medical Emergency Alert",
-      description: "One-tap emergency medical assistance activation",
-      responseTime: "Immediate",
-    },
-    {
-      icon: Bell,
-      title: "Panic Button",
-      description: "Emergency button accessible throughout the temple",
-      responseTime: "Instant",
-    },
-    {
-      icon: RadioIcon,
-      title: "Multi-Channel Notification",
-      description: "Alerts sent to police, staff, and medical teams simultaneously",
-      responseTime: "Real-time",
-    },
-  ];
+  const [incidents, setIncidents] = useState<DrillIncident[]>(()=>JSON.parse(sessionStorage.getItem("sompath.drills")||"null")??INITIAL_DRILLS);
+  useEffect(()=>sessionStorage.setItem("sompath.drills",JSON.stringify(incidents)),[incidents]);
+  const [selectedId, setSelectedId] = useState<string>(INITIAL_DRILLS[0].id);
+  const [filterStatus, setFilterStatus] = useState<"all" | "open">("all");
+
+  const visibleIncidents =
+    filterStatus === "open"
+      ? incidents.filter((inc) => inc.status === "Open Drill")
+      : incidents;
+
+  const selectedIncident =
+    visibleIncidents.find((inc) => inc.id === selectedId) ??
+    incidents.find((inc) => inc.id === selectedId) ??
+    incidents[0];
+
+  const handleAcknowledge = (id: string) => {
+    setIncidents((prev) =>
+      prev.map((inc) => (inc.id === id ? { ...inc, status: "Acknowledged" } : inc)),
+    );
+    toast.success(`Drill ${id} acknowledged locally`);
+  };
+
+  const resetDrills = () => {
+    setIncidents(INITIAL_DRILLS);
+    setSelectedId(INITIAL_DRILLS[0].id);
+    setFilterStatus("all");
+  };
 
   return (
-    <section id="emergency-alerts" className="py-24 bg-gradient-to-br from-red-50 via-background to-orange-50 dark:from-red-950/20 dark:via-background dark:to-orange-950/20">
-      <div className="container mx-auto px-4">
-        <div className="text-center max-w-3xl mx-auto mb-16 animate-fade-in">
-          <Badge className="mb-4 bg-red-100 text-red-700 border-red-200 dark:bg-red-900 dark:text-red-300">
-            <Shield className="w-3 h-3 mr-1" />
-            Safety First
-          </Badge>
-          <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            Emergency Alert & Safety System
-          </h2>
-          <p className="text-xl text-muted-foreground">
-            Instant response system ensures the safety of every devotee with
-            multi-layer alert mechanisms
-          </p>
-        </div>
+    <section id="emergency-alerts" className="py-10 sm:py-14">
+      <div className="container mx-auto px-4 sm:px-6 space-y-6">
+        {/* Header + Light Glass Filter Framing */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex items-center gap-3">
+              <span className="liquid-icon-tile" aria-hidden="true">
+                <ShieldAlert className="w-5 h-5" />
+              </span>
+              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 text-xs font-semibold">
+                Drill Mode · Local Practice Only
+              </Badge>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              Safety Alerts & Drill Inbox
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground">
+              Select a local drill scenario, review assigned responders, and acknowledge it to test coordination.
+            </p>
+          </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto mb-12">
-          {alertFeatures.map((feature, index) => (
-            <div
-              key={index}
-              className="group p-6 rounded-xl bg-card border border-border hover:shadow-lg hover:border-destructive/50 transition-all duration-300 animate-scale-in"
-              style={{ animationDelay: `${index * 100}ms` }}
+          <div className="flex items-center gap-2 self-start md:self-auto">
+            <div className="liquid-glass-clear rounded-2xl p-1 flex items-center gap-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setFilterStatus("all")}
+                className={cn(
+                  "relative px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer",
+                  filterStatus === "all"
+                    ? "text-primary-foreground"
+                    : "text-foreground/75 hover:text-foreground",
+                )}
+              >
+                {filterStatus === "all" && (
+                  <motion.span
+                    layoutId="drill-filter-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-xl bg-primary"
+                  />
+                )}
+                <span className="relative z-10">All Drills ({incidents.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterStatus("open")}
+                className={cn(
+                  "relative px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer",
+                  filterStatus === "open"
+                    ? "text-primary-foreground"
+                    : "text-foreground/75 hover:text-foreground",
+                )}
+              >
+                {filterStatus === "open" && (
+                  <motion.span
+                    layoutId="drill-filter-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-xl bg-primary"
+                  />
+                )}
+                <span className="relative z-10">
+                  Open ({incidents.filter((i) => i.status === "Open Drill").length})
+                </span>
+              </button>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={resetDrills}
+              aria-label="Reset drill inbox"
+              className="rounded-xl"
             >
-              <div className="flex items-center justify-between mb-4">
-                <div className="p-3 rounded-lg bg-destructive/10">
-                  <feature.icon className="w-6 h-6 text-destructive" />
-                </div>
-                <Badge variant="outline" className="text-xs text-destructive">
-                  {feature.responseTime}
-                </Badge>
-              </div>
-              <h3 className="text-lg font-semibold mb-2">{feature.title}</h3>
-              <p className="text-muted-foreground text-sm">
-                {feature.description}
-              </p>
-            </div>
-          ))}
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
 
-        {/* Alert Protocol */}
-        <div className="max-w-5xl mx-auto p-8 rounded-2xl bg-gradient-to-r from-red-500/10 to-orange-500/10 border border-red-200 animate-scale-in">
-          <h3 className="text-2xl font-bold mb-6 text-center">
-            Emergency Response Protocol
-          </h3>
-          <div className="grid md:grid-cols-4 gap-4">
-            <div className="text-center p-4">
-              <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-destructive/20 flex items-center justify-center">
-                <span className="font-bold text-destructive">1</span>
+        {/* Inbox + Readable Dense Detail Pane */}
+        <div className="grid lg:grid-cols-12 gap-6 items-start">
+          {/* Incident Inbox */}
+          <div className="lg:col-span-5 liquid-glass-dense rounded-3xl overflow-hidden divide-y divide-border">
+            {visibleIncidents.length === 0 ? (
+              <div className="p-8 text-center space-y-2 text-sm">
+                <CircleCheck className="w-7 h-7 text-success mx-auto" aria-hidden="true" />
+                <div className="font-semibold">All drill alerts acknowledged</div>
+                <Button type="button" size="sm" variant="outline" onClick={() => setFilterStatus("all")}>
+                  View all drills
+                </Button>
               </div>
-              <div className="font-semibold mb-1">Detect</div>
-              <div className="text-xs text-muted-foreground">
-                AI identifies threat
-              </div>
-            </div>
-            <div className="text-center p-4">
-              <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-destructive/20 flex items-center justify-center">
-                <span className="font-bold text-destructive">2</span>
-              </div>
-              <div className="font-semibold mb-1">Alert</div>
-              <div className="text-xs text-muted-foreground">
-                Notify all stakeholders
-              </div>
-            </div>
-            <div className="text-center p-4">
-              <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-destructive/20 flex items-center justify-center">
-                <span className="font-bold text-destructive">3</span>
-              </div>
-              <div className="font-semibold mb-1">Respond</div>
-              <div className="text-xs text-muted-foreground">
-                Deploy emergency teams
-              </div>
-            </div>
-            <div className="text-center p-4">
-              <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-success/20 flex items-center justify-center">
-                <span className="font-bold text-success">✓</span>
-              </div>
-              <div className="font-semibold mb-1">Resolve</div>
-              <div className="text-xs text-muted-foreground">
-                Situation managed
-              </div>
-            </div>
+            ) : (
+              visibleIncidents.map((inc) => {
+                const isSelected = selectedIncident?.id === inc.id;
+                const isAck = inc.status === "Acknowledged";
+                const SevIcon =
+                  inc.severity === "Medical"
+                    ? HeartPulse
+                    : inc.severity === "Critical"
+                      ? ShieldAlert
+                      : AlertTriangle;
+
+                return (
+                  <button
+                    key={inc.id}
+                    type="button"
+                    onClick={() => setSelectedId(inc.id)}
+                    className={cn(
+                      "w-full text-left p-4 transition-colors",
+                      isSelected ? "bg-muted/80" : "hover:bg-muted/40",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 font-semibold text-sm">
+                        <SevIcon
+                          className={cn(
+                            "w-4 h-4 shrink-0",
+                            isAck
+                              ? "text-emerald-600 dark:text-emerald-300"
+                              : inc.severity === "Critical"
+                                ? "text-red-500"
+                                : "text-amber-500",
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span>{inc.title}</span>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[11px] shrink-0",
+                          isAck
+                            ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+                            : inc.severity === "Critical"
+                              ? "border-red-500/40 text-red-600 dark:text-red-300"
+                              : "border-amber-500/40 text-amber-700 dark:text-amber-300",
+                        )}
+                      >
+                        {inc.status}
+                      </Badge>
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1.5 tabular-data flex justify-between">
+                      <span>{inc.zone}</span>
+                      <span>
+                        {inc.time} · {inc.assignedTeam}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {/* Incident Detail Pane */}
+          <div className="lg:col-span-7 liquid-glass-dense rounded-3xl p-6 sm:p-7">
+            <AnimatePresence mode="wait">
+            {selectedIncident && (
+              <motion.div
+                key={`${selectedIncident.id}-${selectedIncident.status}`}
+                variants={SECTION_TRANSITION}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="space-y-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-border">
+                  <div className="space-y-1">
+                    <div className="text-xs font-mono text-muted-foreground">
+                      {selectedIncident.id} · Local Drill Scenario
+                    </div>
+                    <h3 className="text-2xl font-bold">{selectedIncident.title}</h3>
+                  </div>
+
+                  <Badge
+                    className={cn(
+                      "text-xs font-semibold px-3 py-1",
+                      selectedIncident.status === "Acknowledged"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
+                        : selectedIncident.severity === "Critical"
+                          ? "bg-red-500/15 text-red-600 dark:text-red-300 border-red-500/35"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35",
+                    )}
+                    variant="outline"
+                  >
+                    {selectedIncident.status}
+                  </Badge>
+                </div>
+
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-data">
+                  <div className="p-3 rounded-2xl border border-border bg-background/60">
+                    <dt className="text-muted-foreground">Severity</dt>
+                    <dd className="font-bold mt-1">{selectedIncident.severity}</dd>
+                  </div>
+                  <div className="p-3 rounded-2xl border border-border bg-background/60">
+                    <dt className="text-muted-foreground">Zone</dt>
+                    <dd className="font-bold mt-1">{selectedIncident.zone}</dd>
+                  </div>
+                  <div className="p-3 rounded-2xl border border-border bg-background/60">
+                    <dt className="text-muted-foreground">Logged Time</dt>
+                    <dd className="font-bold mt-1">{selectedIncident.time}</dd>
+                  </div>
+                  <div className="p-3 rounded-2xl border border-border bg-background/60">
+                    <dt className="text-muted-foreground">Assigned Team</dt>
+                    <dd><select aria-label="Assign drill team" className="w-full mt-1 bg-background py-2" value={selectedIncident.assignedTeam} onChange={e=>setIncidents(list=>list.map(item=>item.id===selectedIncident.id?{...item,assignedTeam:e.target.value}:item))}>
+                    {INITIAL_DRILLS.map(d=><option key={d.id}>{d.assignedTeam}</option>)}</select></dd>
+                  </div>
+                </dl>
+
+                <div className="space-y-3 text-sm">
+                  <div className="p-4 rounded-2xl border border-border bg-background/60 space-y-1">
+                    <div className="text-xs font-semibold text-muted-foreground">
+                      Scenario Summary
+                    </div>
+                    <p className="leading-relaxed">{selectedIncident.summary}</p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl border border-border bg-background/60 space-y-1">
+                    <div className="text-xs font-semibold text-primary">
+                      Recommended Protocol
+                    </div>
+                    <p className="leading-relaxed">{selectedIncident.actionGuide}</p>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">
+                    Drill actions stay local and do not trigger external dispatches.
+                  </span>
+
+                  {selectedIncident.status === "Acknowledged" ? (
+                    <Button type="button" disabled variant="outline" className="rounded-xl">
+                      <CircleCheck className="w-4 h-4 mr-2 text-success" aria-hidden="true" />
+                      Drill Acknowledged
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      onClick={() => handleAcknowledge(selectedIncident.id)}
+                      className="rounded-xl font-semibold"
+                    >
+                      <CircleCheck className="w-4 h-4 mr-2" aria-hidden="true" />
+                      Acknowledge Drill
+                    </Button>
+                  )}
+                </div>
+              </motion.div>
+            )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

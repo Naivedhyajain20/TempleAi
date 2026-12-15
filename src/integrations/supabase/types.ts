@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      zone_readings: {
+        Row: {zone:string; captured_at:string; people:number; reviewer:string}
+        Insert: {zone:string; captured_at:string; people:number; reviewer?:string}
+        Update: never
+        Relationships: []
+      }
       contact_submissions: {
         Row: {
           created_at: string

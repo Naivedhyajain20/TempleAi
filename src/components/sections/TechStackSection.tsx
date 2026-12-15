@@ -7,37 +7,37 @@ const TechStackSection = () => {
       category: "Frontend",
       icon: Code,
       color: "text-blue-500",
-      techs: ["Next.js 14", "React 18", "TypeScript", "Tailwind CSS"],
+      techs: ["Vite", "React 18", "TypeScript", "Tailwind CSS"],
     },
     {
       category: "Backend",
       icon: Database,
       color: "text-green-500",
-      techs: ["Node.js", "PostgreSQL", "Redis", "GraphQL"],
+      techs: ["Supabase Auth", "PostgreSQL"],
     },
     {
       category: "AI/ML",
       icon: Cpu,
       color: "text-purple-500",
-      techs: ["TensorFlow", "PyTorch", "OpenCV", "scikit-learn"],
+      techs: ["D-FINE", "Tiled detection", "ONNX Runtime Web"],
     },
     {
-      category: "IoT",
+      category: "Existing CCTV",
       icon: Zap,
       color: "text-orange-500",
-      techs: ["MQTT", "Arduino", "Raspberry Pi", "LoRaWAN"],
+      techs: ["Exported snapshots", "JPEG", "PNG", "WebP"],
     },
     {
-      category: "Cloud",
+      category: "3D viewer",
       icon: Cloud,
       color: "text-cyan-500",
-      techs: ["AWS", "Docker", "Kubernetes", "Terraform"],
+      techs: ["Three.js", "React Three Fiber"],
     },
     {
-      category: "Real-time",
+      category: "Map",
       icon: Globe,
       color: "text-red-500",
-      techs: ["WebSockets", "Socket.io", "Redis Pub/Sub", "Kafka"],
+      techs: ["Leaflet", "OpenStreetMap"],
     },
   ];
 
@@ -47,14 +47,13 @@ const TechStackSection = () => {
         <div className="text-center max-w-3xl mx-auto mb-16 animate-fade-in">
           <Badge className="mb-4 bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900 dark:text-indigo-300">
             <Code className="w-3 h-3 mr-1" />
-            Enterprise Grade
+            SomPath demo
           </Badge>
           <h2 className="text-4xl md:text-5xl font-bold mb-4">
             Technology Stack
           </h2>
           <p className="text-xl text-muted-foreground">
-            Built on cutting-edge technologies for reliability, scalability, and
-            performance
+            Tools behind the visitor and staff portals
           </p>
         </div>
 
@@ -95,23 +94,23 @@ const TechStackSection = () => {
             <div className="p-4 rounded-lg bg-card">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-warning" />
-                High Performance
+                Browser processing
               </h4>
               <ul className="text-sm text-muted-foreground space-y-1">
-                <li>• Sub-second response times</li>
-                <li>• 99.9% uptime SLA</li>
-                <li>• Auto-scaling infrastructure</li>
+                <li>• Single-frame analysis</li>
+                <li>• Local image processing</li>
+                <li>• Manual review</li>
               </ul>
             </div>
             <div className="p-4 rounded-lg bg-card">
               <h4 className="font-semibold mb-2 flex items-center gap-2">
                 <Cloud className="w-4 h-4 text-accent" />
-                Cloud Native
+                Staff workspace
               </h4>
               <ul className="text-sm text-muted-foreground space-y-1">
-                <li>• Microservices architecture</li>
-                <li>• Containerized deployment</li>
-                <li>• Multi-region redundancy</li>
+                <li>• Role-based access</li>
+                <li>• Snapshot history</li>
+                <li>• Simulated drills</li>
               </ul>
             </div>
           </div>

@@ -1,292 +1,402 @@
+import { timings, accessInfo, trustFAQ } from "../visitInfo";
+import Temple3D from "../Temple3D";
+import { matchPlaces } from "../twin/places";
 import { useState, useRef, useEffect } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
-  Bot,
   MessageCircle,
   Send,
+  Clock3,
   MapPin,
-  Clock,
-  Info,
+  Accessibility,
   Mic,
   MicOff,
-  TrendingUp,
-  Shield,
-  Zap,
   ArrowRight,
-  Sparkles
+  CarFront,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { useSomPath, SectionId } from "@/contexts/SomPathContext";
+
+interface GuideMessage {
+  facilityId?:string;
+  type: "ai" | "user";
+  content: string;
+  suggestions?: string[];
+  linkSection?: SectionId;
+  linkLabel?: string;
+}
+
+interface KnowledgeEntry {
+  keywords: string[];
+  content: string;
+  suggestions: string[];
+  linkSection?: SectionId;
+  linkLabel?: string;
+}
+
+const TEMPLE_KNOWLEDGE: KnowledgeEntry[] = [
+  {
+    keywords: ["aarti", "prayer", "pooja", "puja", "shringar", "timing", "timings", "darshan", "hours"],
+    content: timings,
+    suggestions: ["Queue wait time", "Parking", "Step-free access"],
+    linkSection: "queue-management",
+    linkLabel: "Check Queue System",
+  },
+  {
+    keywords: ["step-free", "wheelchair", "ramp", "senior", "elderly", "accessible", "disability", "assist"],
+    content: accessInfo,
+    suggestions: ["Darshan timings", "Facilities"],
+    linkSection: "special-assistance",
+    linkLabel: "Open Assistance Checklist",
+  },
+  {
+    keywords: ["washroom", "toilet", "restroom", "water", "prasad", "facilities", "facility", "locker"],
+    content: "Explore water, washrooms and prasad in the illustrative map. Confirm their locations with staff.",
+    suggestions: ["Parking", "Step-free access"],
+    linkSection: "temple-map",
+    linkLabel: "Locate on Temple Map",
+  },
+  {
+    keywords: ["parking", "park", "car", "bike", "vehicle", "shuttle", "bus", "gate", "traffic"],
+    content: "The parking screen uses sample zones. Check posted signs for current access and availability.",
+    suggestions: ["Facilities", "Darshan timings"],
+    linkSection: "traffic-management",
+    linkLabel: "Open Traffic & Parking",
+  },
+  {
+    keywords: ["history", "somnath", "jyotirlinga", "chalukya", "patel", "story"],
+    content:
+      "Shree Somnath is the first of the 12 Jyotirlingas, built in the Chalukya (Kailash Mahameru Prasad) architectural style on the Arabian Sea coast.",
+    suggestions: ["Darshan timings", "Facilities"],
+    linkSection: "temple-map",
+    linkLabel: "Explore 3D Temple",
+  },
+  {
+    keywords: ["doctor", "medical", "hospital", "ambulance", "emergency", "help"],
+    content: "Ask on-site staff for immediate assistance. The map does not show verified emergency locations.",
+    suggestions: ["Step-free access", "Facilities"],
+    linkSection: "special-assistance",
+    linkLabel: "Open Help Directory",
+  },
+];
+
+const STARTER_QUESTIONS = [
+  { label: "Darshan timings", icon: Clock3 },
+  { label: "Parking", icon: CarFront },
+  { label: "Facilities", icon: MapPin },
+  { label: "Step-free access", icon: Accessibility },
+];
 
 const AIAssistanceSection = () => {
+  const { navigateToSection } = useSomPath();
+  const [guidePlace,setGuidePlace]=useState<string|null>(null);
   const [query, setQuery] = useState("");
-  const [messages, setMessages] = useState([
+  const [messages, setMessages] = useState<GuideMessage[]>([
     {
       type: "ai",
       content:
-        "Namaste! I'm your Temple AI Concierge. I've analyzed the current grid: Crowd levels are 15% higher than usual today. How can I assist your pilgrimage?",
+        "Namaste! I am the SomPath Visitor Guide. Ask about daily darshan timings, parking zones, campus facilities, or step-free access.",
+      suggestions: ["Darshan timings", "Parking", "Facilities", "Step-free access"],
     },
   ]);
+  const [isSpeechSupported, setIsSpeechSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  const scrollToBottom = () => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  useEffect(() => {
+    const SpeechRec =
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRec) {
+      setIsSpeechSupported(true);
+    }
+    return () => {
+      recognitionRef.current?.stop?.();
+    };
+  }, []);
 
   useEffect(() => {
-    scrollToBottom();
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages]);
 
-  // Insights Data
-  const insights = [
-    { title: "Peak Alert", desc: "Expect surge at 12:00 PM Aarti", icon: TrendingUp, color: "text-orange-500" },
-    { title: "Safe Passage", desc: "Gate 2 throughput is optimal", icon: Shield, color: "text-emerald-500" },
-    { title: "Weather Sync", desc: "Clear skies for evening darshan", icon: Zap, color: "text-blue-500" },
-  ];
+  const getGuideResponse = (userQuery: string): GuideMessage => {
+    const lower = userQuery.toLowerCase();
+    if (/medical|urgent|emergency|ambulance|first[ -]?aid/.test(lower)) return { type: "ai", content: TEMPLE_KNOWLEDGE[5].content };
+    const place = matchPlaces(lower)[0]
+    if(place && !/darshan|aarti|timing|schedule|hours|queue wait|wheelchair|step-free|accessible/.test(lower)) return {
+      type:"ai", content:place.label+"\n"+place.description+"\nThe 3D map is illustrative. Confirm directions with staff.",
+      facilityId:place.id,linkSection:"temple-map",linkLabel:"Show in 3D",suggestions:["Darshan timings","Facilities"]
+    }
+    if (/queue wait/.test(lower)) return { type:"ai", content:"Open your queue pass to see the current demo wait.", linkSection:"queue-management", linkLabel:"View queue" };
+    let best: KnowledgeEntry | null = null;
+    let maxMatches = 0;
 
-  // --- HIGH-DENSITY TEMPLE KNOWLEDGE BASE ---
-  const TEMPLE_KNOWLEDGE = {
-    rituals: {
-      aarti: {
-        keywords: ["aarti", "prayer", "pooja", "puja", "shringar"],
-        content: "The daily Aarti schedule is as follows:\n- **Mangal Aarti**: 06:15 AM (Morning opening)\n- **Shringar Aarti**: 07:00 AM (Deity decoration)\n- **Bhog Aarti**: 12:00 PM (Mid-day offering)\n- **Sandhya Aarti**: 07:00 PM (Evening transition)\n- **Shayan Aarti**: 09:15 PM (Night closing)\n\n*Note: Special Shringar Darshan occurs throughout the day except during Bhog.*",
-        suggestions: ["Book Puja Slot", "View Live Stream"]
-      },
-      darshan: {
-        keywords: ["darshan", "see", "view", "idol", "shiva"],
-        content: "General Darshan is free and available from 06:00 AM to 09:00 PM. \n- **VIP Darshan**: ₹500 (Priority entry)\n- **Senior Citizens**: Free priority lane available at East Gate.\n- **Peak Hours**: 10:00 AM - 01:00 PM and 06:00 PM - 08:00 PM.",
-        suggestions: ["Check Queue Time", "VIP Booking"]
+    for (const entry of TEMPLE_KNOWLEDGE) {
+      let score = 0;
+      for (const kw of entry.keywords) {
+        if (lower.includes(kw)) score += 1;
       }
-    },
-    infrastructure: {
-      washrooms: {
-        keywords: ["washroom", "toilet", "restroom", "bathroom", "loo"],
-        content: "We have 4 high-hygiene zones:\n1. **East Gate**: Near the main security check.\n2. **North Gate**: Near the parking exit.\n3. **Prasad Counter**: Behind the main dining hall.\n4. **Public Plaza**: Opposite the digital museum.\n*All zones have accessible facilities for the disabled.*",
-        suggestions: ["Show on Map", "Find nearest"]
-      },
-      parking: {
-        keywords: ["parking", "park", "car", "bike", "vehicle", "scooter"],
-        content: "Parking is managed in 3 main zones:\n- **Zone A (North)**: Large vehicles and SUVs (₹50).\n- **Zone B (East)**: Two-wheelers only (Free).\n- **Zone C (VIP)**: Nearest to main gate (₹100).\n*Valet services are available at the East Gate drop-off.*",
-        suggestions: ["Check Availability", "Navigate to Zone A"]
-      },
-      gates: {
-        keywords: ["gate", "entry", "exit", "entrance"],
-        content: "- **East Gate**: The main ceremonial entrance. Security check takes ~10 mins.\n- **North Gate**: Closest to the main parking and bus stand.\n- **South Gate**: Direct access to the VIP lounge and administrative block.",
-        suggestions: ["Check Gate Wait Time"]
-      }
-    },
-    history: {
-      about: {
-        keywords: ["history", "rebuilt", "construction", "story", "patel", "chalukya"],
-        content: "Somnath is the first of the 12 Jyotirlingas. \n- **Architectural Style**: Chalukya (Kailash Mahameru Prasad).\n- **Reconstruction**: It has been destroyed and rebuilt 7 times (historically 17). The current structure was envisioned by **Sardar Vallabhbhai Patel** in 1951.\n- **Significance**: It stands on the shore of the Arabian Sea, exactly where there is no land between the temple shore and the South Pole.",
-        suggestions: ["Audio Guide", "Museum Info"]
-      }
-    },
-    logistics: {
-      travel: {
-        keywords: ["reach", "reach", "bus", "train", "airport", "diu", "rajkot", "transport"],
-        content: "How to get here:\n- **Train**: Somnath Station (SMNH) is 5km away. Veraval (VRL) is 7km.\n- **Air**: Nearest airport is Diu (90km) or Rajkot (200km).\n- **Road**: NH8D connects Veraval to the rest of Gujarat. State transport buses run every 30 mins from Ahmedabad.",
-        suggestions: ["Hire Taxi", "Bus Schedule"]
-      },
-      accommodation: {
-        keywords: ["stay", "hotel", "room", "dormitory", "sleep", "lodge"],
-        content: "Temple management offers several guest houses:\n- **Sagar Darshan**: Sea-front premium rooms.\n- **Lilavati Guest House**: Standard family rooms.\n- **Maheshwari Bhawan**: Economical stays.\n*We recommend booking 15 days in advance during festivals.*",
-        suggestions: ["Check Room Availability"]
-      }
-    },
-    emergency: {
-      medical: {
-        keywords: ["doctor", "medical", "hospital", "ambulance", "hurt", "emergency"],
-        content: "24/7 dedicated first-aid clinic is available between Gate 1 and the High-Mast tower. For critical cases, an ambulance is stationed at the South Gate. Contact: **+91 2876 231234**.",
-        suggestions: ["Call Emergency", "First Aid Info"]
+      if (score > maxMatches) {
+        maxMatches = score;
+        best = entry;
       }
     }
-  };
 
-  const getAIResponse = (userQuery: string) => {
-    const query = userQuery.toLowerCase();
-    
-    // Weighted search across categories
-    let bestMatch: any = null;
-    let maxWeight = 0;
-
-    Object.values(TEMPLE_KNOWLEDGE).forEach(category => {
-      Object.values(category).forEach((item: any) => {
-        let weight = 0;
-        item.keywords.forEach((kw: string) => {
-          if (query.includes(kw)) weight++;
-        });
-
-        if (weight > maxWeight) {
-          maxWeight = weight;
-          bestMatch = item;
-        }
-      });
-    });
-
-    if (bestMatch && maxWeight > 0) {
+    if (best && maxMatches > 0) {
       return {
-        content: bestMatch.content,
-        suggestions: bestMatch.suggestions
+        type: "ai",
+        content: best.content,
+        suggestions: best.suggestions,
+        linkSection: best.linkSection,
+        linkLabel: best.linkLabel,
       };
     }
 
-    // Default Fallback
     return {
-      content: "I've scanned our neural archives but couldn't find a direct match. Based on your input, here are common topics pilgrims ask about:\n- **Rituals**: Aarti times and Pujas.\n- **Infrastructure**: Washrooms, Parking, and Gates.\n- **History**: The story of Somnath.\n- **Emergency**: Medical and Security help.",
-      suggestions: ["Aarti Timings", "Parking Info", "History"]
+      type: "ai",
+      content:
+        "I could not find an exact match in the Temple Guide FAQ. Try asking about darshan timings, parking, washrooms & water facilities, or step-free access — or open the Campus Map directly.",
+      suggestions: ["Darshan timings", "Parking", "Facilities", "Step-free access"],
+      linkSection: "temple-map",
+      linkLabel: "Open Temple Map",
     };
   };
 
-  const handleSendQuery = () => {
-    if (!query.trim()) return;
-    const userMessage = query;
-    setMessages((prev) => [...prev, { type: "user", content: userMessage, suggestions: [] }]);
+  const submitQuestion = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setMessages((prev) => [...prev, { type: "user", content: trimmed }]);
     setQuery("");
-    
-    // Simulate AI thinking and response
+
     setTimeout(() => {
-      const response = getAIResponse(userMessage);
-      setMessages((prev) => [...prev, { 
-        type: "ai", 
-        content: response.content,
-        suggestions: response.suggestions
-      }]);
-    }, 800);
+      const reply = getGuideResponse(trimmed);
+      setGuidePlace(reply.facilityId??null);
+      setMessages((prev) => [...prev, reply]);
+    }, 220);
+  };
+
+  const toggleVoiceInput = () => {
+    const SpeechRec =
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    if (isListening) {
+      recognitionRef.current?.stop?.();
+      setIsListening(false);
+      return;
+    }
+
+    const rec = new SpeechRec();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rec.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript;
+      if (transcript) submitQuestion(transcript);
+      setIsListening(false);
+    };
+    rec.onerror = () => setIsListening(false);
+    rec.onend = () => setIsListening(false);
+    recognitionRef.current = rec;
+    setIsListening(true);
+    rec.start();
   };
 
   return (
-    <section id="ai-assistance" className="h-full w-full flex flex-col pt-10">
-      <div className="container mx-auto px-4 lg:px-20">
-        <div className="flex flex-col lg:flex-row gap-12 h-[calc(100vh-200px)]">
-          
-          {/* Left: Chat Interface */}
-          <div className="flex-1 flex flex-col h-full">
-            <div className="mb-8 animate-in fade-in slide-in-from-left-5 duration-700">
-              <Badge className="mb-4 bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 transition-colors uppercase tracking-[0.2em] font-black text-[10px] px-4 py-1.5">
-                <Sparkles className="w-3 h-3 mr-2" />
-                Neural Assistant Active
+    <section id="ai-assistance" className="py-10 sm:py-14">
+      <div className="container mx-auto px-4 sm:px-6 space-y-8">
+        <div className="max-w-3xl space-y-2">
+          <div className="flex items-center gap-3">
+            <span className="liquid-icon-tile" aria-hidden="true">
+              <MessageCircle className="w-5 h-5" />
+            </span>
+            <Badge variant="outline" className="text-xs font-semibold">
+              Temple Guide FAQ
+            </Badge>
+          </div>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+            Visitor Concierge
+          </h2>
+            <p className="text-sm">{timings} <a className="underline" href={trustFAQ} target="_blank" rel="noreferrer">Shree Somnath Trust FAQ</a></p>
+          <p className="text-sm sm:text-base text-muted-foreground">
+            Tap a common question or type your own. Responses come from the curated SomPath Temple Guide.
+          </p>
+        </div>
+
+        <div className="grid lg:grid-cols-12 gap-6 items-start">
+          {/* Apple Messages Style Conversation Sheet */}
+          <div className="lg:col-span-8 liquid-glass-frosted rounded-3xl overflow-hidden flex flex-col min-h-[500px] max-h-[640px]">
+            <div className="px-5 py-4 border-b border-border/70 liquid-glass-clear flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center text-primary font-bold">
+                  ॐ
+                </span>
+                <div>
+                  <div className="font-semibold text-sm">SomPath Temple Guide</div>
+                  <div className="text-[11px] text-muted-foreground">FAQ-backed visitor concierge</div>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[11px]">
+                Instant Guide
               </Badge>
-              <h2 className="text-5xl font-black text-white tracking-tighter mb-4 leading-none">
-                TEMPLE <span className="text-primary italic">CONCIERGE</span>
-              </h2>
-              <p className="text-white/40 font-medium uppercase tracking-widest text-xs">
-                Real-time predictive support for your sacred journey
-              </p>
             </div>
 
-            <div className="flex-1 glass-panel rounded-[3rem] border-white/5 flex flex-col overflow-hidden shadow-2xl relative group">
-              <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-1000" />
-              
-              {/* Chat Area */}
-              <div className="flex-1 overflow-y-auto p-8 space-y-6 scrollbar-hide relative z-10">
-                {messages.map((msg: any, i) => (
-                  <div key={i} className={cn("flex w-full animate-in fade-in slide-in-from-bottom-2 duration-500", msg.type === "user" ? "justify-end" : "justify-start")}>
-                    <div className={cn(
-                      "max-w-[80%] p-6 rounded-3xl text-sm font-medium leading-relaxed shadow-xl",
-                      msg.type === "user" 
-                        ? "bg-primary text-white rounded-tr-none border border-white/10" 
-                        : "bg-white/5 backdrop-blur-3xl text-white/90 rounded-tl-none border border-white/5"
-                    )}>
+            {/* Messages */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5">
+              <AnimatePresence initial={false}>
+                {messages.map((msg, idx) => (
+                  <motion.div
+                    key={idx}
+                    initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={SPRING_SNAPPY}
+                    className={cn(
+                      "flex flex-col",
+                      msg.type === "user" ? "items-end" : "items-start",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm",
+                        msg.type === "user"
+                          ? "bg-primary text-primary-foreground rounded-br-sm font-medium"
+                          : "liquid-glass-dense rounded-bl-sm",
+                      )}
+                    >
+                      {msg.type === "ai" && (
+                        <div className="text-[10px] font-semibold text-primary mb-1">
+                          Temple Guide
+                        </div>
+                      )}
                       <div className="whitespace-pre-line">{msg.content}</div>
-                      {msg.type === "ai" && msg.suggestions && msg.suggestions.length > 0 && (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {msg.suggestions.map((suggestion: string, sIdx: number) => (
-                            <button 
-                              key={sIdx}
-                              onClick={() => {
-                                setQuery(suggestion);
-                                // Optional: Auto-send if desired, but letting user edit is safer
-                              }}
-                              className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-black uppercase text-primary hover:bg-primary hover:text-white transition-all"
-                            >
-                              {suggestion}
-                            </button>
-                          ))}
+
+                      {msg.type === "ai" && msg.linkSection && msg.linkLabel && (
+                        <div className="mt-2.5 pt-2 border-t border-border/70">
+                          <button
+                            type="button"
+                            onClick={() => navigateToSection(msg.linkSection!,{facilityId:msg.facilityId})}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                          >
+                            {msg.linkLabel}
+                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
                         </div>
                       )}
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
-                <div ref={chatEndRef} />
-              </div>
-
-              {/* Input Area */}
-              <div className="p-8 pt-4 border-t border-white/5 relative z-10 bg-black/40 backdrop-blur-xl">
-                <div className="flex gap-4 p-2 bg-white/5 rounded-3xl border border-white/10 focus-within:border-primary/40 transition-all shadow-inner">
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Ask about live crowd, timings, or sacred history..."
-                    onKeyPress={(e) => e.key === "Enter" && handleSendQuery()}
-                    className="flex-1 bg-transparent px-4 py-2 text-sm text-white placeholder:text-white/20 outline-none"
-                  />
-                  <div className="flex gap-2 pr-2">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="rounded-2xl hover:bg-white/10 text-white/40 hover:text-white"
-                    >
-                      <Mic className="w-5 h-5" />
-                    </Button>
-                    <Button 
-                      onClick={handleSendQuery}
-                      size="icon"
-                      className="rounded-2xl bg-primary hover:bg-orange-600 shadow-lg shadow-primary/20"
-                    >
-                      <Send className="w-5 h-5" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Proactive Insights Sidebar */}
-          <div className="w-full lg:w-96 flex flex-col gap-8 pt-12 animate-in fade-in slide-in-from-right-10 duration-1000">
-            <div className="space-y-6">
-              <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30 px-2 flex items-center gap-2">
-                <TrendingUp className="w-3 h-3 text-primary" /> Proactive Insights
-              </h3>
-              
-              <div className="grid gap-4">
-                {insights.map((insight, i) => (
-                  <div key={i} className="p-6 rounded-[2.5rem] bg-white/5 border border-white/5 hover:bg-white/[0.08] transition-all group scale-100 hover:scale-[1.02] cursor-default">
-                    <div className="flex items-start gap-4">
-                      <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center shrink-0 border border-white/5 group-hover:border-primary/20 transition-all">
-                        <insight.icon className={cn("w-5 h-5", insight.color)} />
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-bold text-white mb-1 group-hover:text-primary transition-colors">{insight.title}</h4>
-                        <p className="text-xs text-white/40 leading-relaxed font-medium">
-                          {insight.desc}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              </AnimatePresence>
+              <div ref={chatEndRef} />
             </div>
 
-            <div className="p-8 rounded-[3rem] bg-gradient-to-br from-primary/20 to-transparent border border-primary/10 relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 opacity-5 group-hover:scale-110 transition-transform duration-700">
-                <Bot className="w-32 h-32 text-primary" />
-              </div>
-              <div className="relative z-10">
-                <h4 className="text-sm font-black text-white uppercase tracking-widest mb-3">AI Capacity Hub</h4>
-                <p className="text-xs text-white/50 leading-relaxed font-medium mb-6">
-                  Processing 4.2M data points per second across 12 sacred sites.
-                </p>
-                <button className="flex items-center gap-2 text-[10px] font-black uppercase text-primary tracking-widest group-hover:gap-3 transition-all">
-                  Export Dataset <ArrowRight className="w-3 h-3" />
+            {/* Floating Quick Chips Above Composer */}
+            <div className="px-4 pt-2 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+              {STARTER_QUESTIONS.map((q) => (
+                <button
+                  key={q.label}
+                  type="button"
+                  onClick={() => submitQuestion(q.label)}
+                  className="liquid-glass-clear px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap hover:border-primary/50 transition-colors cursor-pointer"
+                >
+                  {q.label}
                 </button>
+              ))}
+            </div>
+
+            {/* Compact Glass Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitQuestion(query);
+              }}
+              className="p-3 sm:p-4 border-t border-border/70 liquid-glass-clear"
+            >
+              <div className="flex items-center gap-2 rounded-2xl bg-background/85 border border-border px-3 py-1.5">
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ask about darshan timings, parking, facilities, or step-free access..."
+                  aria-label="Ask the Temple Guide"
+                  className="flex-1 bg-transparent text-sm py-2 outline-none placeholder:text-muted-foreground"
+                />
+                {isSpeechSupported && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={toggleVoiceInput}
+                    aria-label={isListening ? "Stop voice input" : "Start voice input"}
+                    className="rounded-xl shrink-0"
+                  >
+                    {isListening ? (
+                      <MicOff className="w-4 h-4 text-destructive" aria-hidden="true" />
+                    ) : (
+                      <Mic className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </Button>
+                )}
+                <Button type="submit" size="icon" aria-label="Send question" className="rounded-xl shrink-0">
+                  <Send className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          {/* Starter Questions & Quick Section Links */}
+          <div className="lg:col-span-4 space-y-4 min-w-0">
+            {guidePlace && <Temple3D selectedHotspotId={guidePlace} onSelectHotspot={p=>setGuidePlace(p?.id??null)} className="h-[430px]" />}
+            <div className="liquid-glass-dense rounded-3xl p-5 space-y-3">
+              <h3 className="text-sm font-bold">Popular Visitor Questions</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                {STARTER_QUESTIONS.map((q) => (
+                  <button
+                    key={q.label}
+                    type="button"
+                    onClick={() => submitQuestion(q.label)}
+                    className="w-full text-left p-3 rounded-xl border border-border bg-background/60 hover:border-primary/50 hover:bg-primary/5 transition-colors flex items-center gap-3 text-sm font-medium"
+                  >
+                    <q.icon className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                    <span>{q.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="liquid-glass-dense rounded-3xl p-5 space-y-3 text-xs">
+              <h3 className="text-sm font-bold">Need Live Tools?</h3>
+              <p className="text-muted-foreground leading-relaxed">
+                Jump directly to the interactive sections for queue passes, maps, and accessibility checklists.
+              </p>
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigateToSection("queue-management")}
+                  className="justify-between rounded-xl"
+                >
+                  <span>Queue System</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigateToSection("temple-map")}
+                  className="justify-between rounded-xl"
+                >
+                  <span>Temple Map & 3D</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Button>
               </div>
             </div>
           </div>
-          
         </div>
       </div>
     </section>

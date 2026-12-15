@@ -1,4 +1,6 @@
+import { useReadings } from "./twin/useReadings";
 import { useState, useEffect } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Dialog,
   DialogContent,
@@ -6,212 +8,323 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { 
-  LayoutDashboard, 
-  TrendingUp, 
-  Users, 
-  AlertCircle, 
-  Radio, 
-  Activity, 
-  Shield, 
-  Cpu, 
-  Database, 
-  FileText,
+import {
+  LayoutDashboard,
+  Users,
+  ScanLine,
+  Activity,
+  Shield,
   Terminal,
-  Zap,
-  Globe
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useSomPath } from "@/contexts/SomPathContext";
+import { SPRING_SNAPPY, SECTION_TRANSITION } from "@/lib/motion";
 
 interface AdminDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-const AdminDialog = ({ open, onOpenChange }: AdminDialogProps) => {
-  const [activeTab, setActiveTab] = useState("overview");
-  const [logs, setLogs] = useState<string[]>([]);
+type AdminTab = "overview" | "crowd" | "security" | "system";
 
-  // Simulated log generation
+const AdminDialog = ({ open, onOpenChange }: AdminDialogProps) => {
+  const {zones,readings}=useReadings();
+  const { navigateToSection } = useSomPath();
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [logs, setLogs] = useState<string[]>([
+    "[Initial] Operations Demo console ready (simulated feed)",
+  ]);
+
   useEffect(() => {
     if (!open) return;
     const interval = setInterval(() => {
       const timestamp = new Date().toLocaleTimeString();
       const events = [
-        "Node 42: Crowd surge detected (+15%)",
-        "Sensor 8: Battery level low",
-        "Main Sanctum: Queue 1 throughput optimized",
-        "Global Sync: Latency normal (24ms)",
-        "Security: Patrol B-4 checked in",
-        "AI: Forecast adjusted for morning session",
+        "East Gate: Simulated throughput steady (42 visitors/min)",
+        "Main Sanctum: Queue lane 1 pacing normal",
+        "Patrol B-4: Demo checkpoint scan logged",
       ];
-      setLogs(prev => [`[${timestamp}] ${events[Math.floor(Math.random() * events.length)]}`, ...prev].slice(0, 10));
-    }, 4000);
+      setLogs((prev) =>
+        [`[${timestamp}] ${events[Math.floor(Math.random() * events.length)]}`, ...prev].slice(0, 8),
+      );
+    }, 4500);
     return () => clearInterval(interval);
   }, [open]);
 
-  const navItems = [
+  const navItems: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "crowd", label: "Crowd Analytics", icon: Users },
+    { id: "crowd", label: "CCTV Analyzer", icon: Users },
     { id: "security", label: "Security Hub", icon: Shield },
-    { id: "iot", label: "IoT Mesh", icon: Radio },
     { id: "system", label: "System Health", icon: Activity },
   ];
 
+  const openFullOpsPage = (
+    section: "admin-overview" | "crowd-prediction" | "emergency-alerts",
+  ) => {
+    onOpenChange(false);
+    navigateToSection(section, { forcePortal: "admin" });
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[1200px] w-[95vw] h-[85vh] p-0 overflow-hidden bg-black/95 border-white/5 backdrop-blur-3xl rounded-[3rem]">
-        <div className="flex h-full">
-          {/* Dashboard Sidebar */}
-          <aside className="w-72 border-r border-white/5 bg-white/[0.02] p-8 flex flex-col pt-12">
-            <div className="flex items-center gap-3 mb-10 px-2">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
-                <Shield className="w-6 h-6 text-white" />
+      <DialogContent className="max-w-[1120px] w-[95vw] max-h-[88dvh] p-0 overflow-hidden liquid-glass-frosted border border-border rounded-3xl flex flex-col">
+        <div className="flex flex-col lg:flex-row h-full max-h-[88dvh]">
+          {/* Sidebar */}
+          <aside className="lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-border bg-background/45 p-4 lg:p-6 flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <div className="liquid-icon-tile" aria-hidden="true">
+                <Shield className="w-5 h-5" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-black text-xl text-white tracking-tighter leading-none">COMMAND</span>
-                <span className="text-[9px] uppercase tracking-[0.2em] text-white/30 font-black">Operation Center</span>
+              <div>
+                <div className="font-bold text-base leading-tight">Operations Demo</div>
+                <div className="text-[11px] text-muted-foreground">Simulated Staff Console</div>
               </div>
             </div>
 
-            <nav className="space-y-2 flex-1">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-all group",
-                    activeTab === item.id
-                      ? "bg-primary text-white shadow-lg shadow-primary/10"
-                      : "text-white/40 hover:bg-white/5 hover:text-white"
-                  )}
-                >
-                  <item.icon className={cn("w-5 h-5", activeTab === item.id ? "text-white" : "text-white/20 group-hover:text-primary transition-colors")} />
-                  {item.label}
-                </button>
-              ))}
+            <nav
+              aria-label="Operations demo tabs"
+              className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0"
+            >
+              {navItems.map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer",
+                      active
+                        ? "text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="admin-dialog-tab"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-xl bg-primary"
+                      />
+                    )}
+                    <item.icon className="w-4 h-4 shrink-0 relative z-10" aria-hidden="true" />
+                    <span className="relative z-10">{item.label}</span>
+                  </button>
+                );
+              })}
             </nav>
 
-            <div className="pt-8 border-t border-white/5 space-y-4">
-              <div className="flex items-center justify-between text-[10px] font-black uppercase text-white/20 tracking-widest px-2">
-                <span>Auth Level</span>
-                <span className="text-emerald-500">Master</span>
+            <div className="hidden lg:block mt-auto pt-4 border-t border-border space-y-2 text-xs">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span>Environment</span>
+                <Badge variant="outline" className="text-[10px]">
+                  Simulated Demo
+                </Badge>
               </div>
-              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                <div className="flex items-center gap-2 mb-2 text-xs font-bold text-white/60">
-                  <Cpu className="w-3.5 h-3.5 text-primary" /> Core Load
+              <div className="liquid-glass-dense rounded-xl p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-medium">
+                  <Cpu className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                  Access Model
                 </div>
-                <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-                  <div className="h-full w-[42%] bg-primary animate-pulse" />
-                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Demo dashboard. Use CCTV Analyzer to upload a CCTV snapshot.
+                </p>
               </div>
             </div>
           </aside>
 
-          {/* Main Dashboard Area */}
-          <div className="flex-1 overflow-y-auto scrollbar-hide p-10 pt-12 relative">
-            <DialogHeader className="mb-10 px-2">
-              <div className="flex items-center justify-between">
+          {/* Animated Tab Content */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6">
+            <DialogHeader className="text-left space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
                 <div>
-                  <DialogTitle className="text-4xl font-black text-white tracking-tighter mb-2 leading-none uppercase">
-                    {activeTab} <span className="text-primary">Matrix</span>
+                  <DialogTitle className="text-2xl font-bold tracking-tight">
+                    {navItems.find((n) => n.id === activeTab)?.label}
                   </DialogTitle>
-                  <DialogDescription className="text-white/40 text-sm font-medium uppercase tracking-[0.2em]">
-                    Real-time situational intelligence
+                  <DialogDescription className="text-xs text-muted-foreground">
+                    Simulated staff metrics for demonstration purposes only
                   </DialogDescription>
                 </div>
-                <div className="flex gap-4">
-                  <div className="px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center gap-2">
-                    <Zap className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">System Online</span>
-                  </div>
-                </div>
+                <Badge variant="outline">Simulated Data</Badge>
               </div>
             </DialogHeader>
 
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-5 duration-500">
-              {/* Quick Gauges */}
-              <div className="grid grid-cols-4 gap-6">
-                {[
-                  { label: "Active Pilgrims", val: "12,456", icon: Users, color: "text-primary" },
-                  { label: "Alert Level", val: "Critical 02", icon: AlertCircle, color: "text-red-500" },
-                  { label: "Signal Mesh", val: "99.8%", icon: Radio, color: "text-blue-500" },
-                  { label: "AI Latency", val: "24ms", icon: Activity, color: "text-emerald-500" },
-                ].map((stat, i) => (
-                  <div key={i} className="p-6 rounded-[2rem] bg-white/5 border border-white/10 relative overflow-hidden group">
-                    <stat.icon className={cn("w-6 h-6 mb-3", stat.color)} />
-                    <div className="text-3xl font-black text-white mb-1">{stat.val}</div>
-                    <div className="text-[10px] font-black uppercase text-white/30 tracking-widest">{stat.label}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Data Visualization Grid */}
-              <div className="grid grid-cols-12 gap-8">
-                {/* Live Distribution Map (Placeholder) */}
-                <div className="col-span-8 p-8 rounded-[3rem] bg-white/[0.03] border border-white/10 h-[400px] relative overflow-hidden">
-                  <div className="flex items-center justify-between mb-8">
-                    <h3 className="text-xs font-black uppercase tracking-[0.2em] text-white/40">Crowd Distribution Map</h3>
-                    <div className="flex gap-2">
-                      <div className="flex items-center gap-1.5 px-3 py-1 bg-white/5 rounded-full border border-white/5">
-                        <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                        <span className="text-[9px] font-bold text-white/40 uppercase">Hot Zone</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20">
-                     <Globe className="w-64 h-64 text-primary animate-spin-slow" />
-                  </div>
-                  <div className="relative z-10 space-y-6">
-                    {[
-                      { label: "Main Sanctum", val: 85, color: "from-red-500 to-orange-500" },
-                      { label: "Entrance Gate 1", val: 45, color: "from-orange-500 to-yellow-500" },
-                      { label: "Parking Area A", val: 30, color: "from-blue-500 to-cyan-500" },
-                      { label: "Prasad Counter", val: 62, color: "from-primary to-orange-400" },
-                    ].map((item, idx) => (
-                      <div key={idx}>
-                        <div className="flex justify-between items-end mb-2">
-                          <span className="text-xs font-bold text-white/80">{item.label}</span>
-                          <span className="text-xs font-black text-white">{item.val}%</span>
-                        </div>
-                        <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
-                          <div 
-                            className={cn("h-full rounded-full bg-gradient-to-r", item.color)}
-                            style={{ width: `${item.val}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* System Log Console */}
-                <div className="col-span-4 flex flex-col gap-8">
-                  <div className="flex-1 p-8 rounded-[3rem] bg-black border border-white/10 relative overflow-hidden flex flex-col shadow-2xl">
-                    <div className="flex items-center gap-2 mb-6">
-                      <Terminal className="w-4 h-4 text-emerald-500" />
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-emerald-500">Live System Log</h3>
-                    </div>
-                    <div className="space-y-4 flex-1 overflow-hidden font-mono text-[10px] leading-relaxed text-emerald-500/60">
-                      {logs.map((log, i) => (
-                        <div key={i} className="animate-in slide-in-from-top-2 fade-in duration-300">
-                          {log}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                variants={SECTION_TRANSITION}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                {activeTab === "overview" && (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-data">
+                      {[
+                        { label:"Snapshots", val:readings.length, icon:Users, note:"Reviewed" },
+                        { label: "Drills", val: "Demo", icon: AlertTriangle, note: "Local only" },
+                        { label: "CCTV input", val: "Image", icon: ScanLine, note: "Manual upload" },
+                        { label: "Browser AI Engine", val: "Local", icon: Activity, note: "D-FINE" },
+                      ].map((stat) => (
+                        <div key={stat.label} className="liquid-glass-dense rounded-2xl p-4 space-y-1">
+                          <stat.icon className="w-4 h-4 text-primary mb-2" aria-hidden="true" />
+                          <div className="text-2xl font-bold">{stat.val}</div>
+                          <div className="text-xs font-medium">{stat.label}</div>
+                          <div className="text-[11px] text-muted-foreground">{stat.note}</div>
                         </div>
                       ))}
                     </div>
-                  </div>
 
-                  <div className="p-8 rounded-[3rem] bg-primary/10 border border-primary/20 relative overflow-hidden group">
-                    <Database className="w-8 h-8 text-primary mb-4" />
-                    <h4 className="text-sm font-black text-white uppercase tracking-widest mb-1">Backup Vault</h4>
-                    <p className="text-xs text-white/40 leading-relaxed translate-y-0 group-hover:-translate-y-1 transition-transform">
-                      All security feeds and biometric data secured in 256-bit encryption.
-                    </p>
+                    <div className="grid md:grid-cols-12 gap-4">
+                      <div className="md:col-span-7 liquid-glass-dense rounded-2xl p-5 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-sm font-semibold">Zone estimates</h3>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openFullOpsPage("admin-overview")}
+                            className="rounded-xl text-xs h-8 cursor-pointer"
+                          >
+                            Open Full Monitor
+                          </Button>
+                        </div>
+                        <div className="space-y-3 text-xs tabular-data">
+                          {zones.slice(0,4).map(item=>({label:item.place+(item.capturedAt ? " · Snapshot":" · Sample"), val:Math.round(item.currentCount/item.capacity*100),status:item.status})).map((z) => (
+                            <div key={z.label} className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="font-medium">{z.label}</span>
+                                <span className="text-muted-foreground">
+                                  {z.val}% · {z.status}
+                                </span>
+                              </div>
+                              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                                <motion.div
+                                  initial={{ scaleX: 0 }}
+                                  animate={{ scaleX: z.val / 100 }}
+                                  transition={SPRING_SNAPPY}
+                                  className="h-full w-full origin-left rounded-full bg-primary"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="md:col-span-5 liquid-glass-dense rounded-2xl p-5 flex flex-col">
+                        <div className="flex items-center gap-2 mb-3">
+                          <Terminal className="w-4 h-4 text-success" aria-hidden="true" />
+                          <h3 className="text-sm font-semibold">Simulated Event Log</h3>
+                        </div>
+                        <div className="space-y-2 font-mono text-[11px] text-muted-foreground flex-1">
+                          {logs.map((log, i) => (
+                            <div key={i} className="border-b border-border/50 pb-1.5 last:border-none">
+                              {log}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </div>
+                )}
+
+                {activeTab === "crowd" && (
+                  <div className="liquid-glass-dense rounded-2xl p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-semibold text-base">CCTV Analyzer</h3>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Estimate headcount from a still image exported from an existing CCTV camera.
+                        </p>
+                      </div>
+                      <Button size="sm" onClick={() => openFullOpsPage("crowd-prediction")}>
+                        Open AI Crowd Analysis
+                      </Button>
+                    </div>
+                    <div className="grid sm:grid-cols-3 gap-3 text-xs tabular-data">
+                      <div className="p-4 rounded-xl border border-border">
+                        <div className="text-muted-foreground">Model</div>
+                        <div className="font-semibold text-sm mt-1">tinylens/head-detector-small</div>
+                      </div>
+                      <div className="p-4 rounded-xl border border-border">
+                        <div className="text-muted-foreground">Processing</div>
+                        <div className="font-semibold text-sm mt-1">100% Browser-Local</div>
+                      </div>
+                      <div className="p-4 rounded-xl border border-border">
+                        <div className="text-muted-foreground">Output Type</div>
+                        <div className="font-semibold text-sm mt-1">Estimated Headcount</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === "security" && (
+                  <div className="liquid-glass-dense rounded-2xl p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-semibold text-base">Security &amp; Safety Drills</h3>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Local incident drill inbox for testing alert acknowledgements and team dispatch.
+                        </p>
+                      </div>
+                      <Button size="sm" onClick={() => openFullOpsPage("emergency-alerts")}>
+                        Open Safety Alerts Inbox
+                      </Button>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold">Drill #D-101 · Gate 1 Approach Bottleneck</div>
+                          <div className="text-muted-foreground">Assigned: Security Team A</div>
+                        </div>
+                        <Badge variant="outline">Drill Mode</Badge>
+                      </div>
+                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold">Drill #D-102 · Wheelchair First-Aid Escort</div>
+                          <div className="text-muted-foreground">Assigned: Medical Unit 2</div>
+                        </div>
+                        <Badge variant="outline">Ready</Badge>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === "system" && (
+                  <div className="liquid-glass-dense rounded-2xl p-6 space-y-4 text-xs">
+                    <h3 className="font-semibold text-base">Integration &amp; Data Source Status</h3>
+                    <div className="space-y-2.5">
+                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 text-warning" aria-hidden="true" />
+                          <span className="font-medium">Supabase Contact Submissions &amp; Auth</span>
+                        </div>
+                        <span className="text-warning font-semibold">Unverified</span>
+                      </div>
+                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-success" aria-hidden="true" />
+                          <span className="font-medium">In-Browser D-FINE Crowd Estimator</span>
+                        </div>
+                        <span className="text-success font-semibold">Client Runtime</span>
+                      </div>
+                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 text-warning" aria-hidden="true" />
+                          <span className="font-medium">Continuous CCTV feed</span>
+                        </div>
+                        <span className="text-warning font-semibold">Not connected</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </DialogContent>

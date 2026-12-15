@@ -1,119 +1,133 @@
+/* Hallmark · v2.0.0 · redesign: full · scope: site · theme: brand · genre: editorial · job: visit · shape: panorama · hero: Settled (/) · nav: edge · footer: credit · signature: sunset courtyard and unified visitor shortcuts · imagery: supplied · copy: verbatim */
+/* critique: P4 H5 E4 C4 A4 R4 · keep the courtyard visible right of the headline */
+@import "./tokens.css";
+@import "./base.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
-*/
-
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    /* SomPath Apple Liquid Glass — Light Mode (#EDF2F7 / #142033) */
+    --background: 39 44% 96%;
+    --foreground: 24 26% 14%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card: 40 65% 99%;
+    --card-foreground: 24 26% 14%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover: 40 65% 99%;
+    --popover-foreground: 24 26% 14%;
 
     --primary: 25 95% 53%;
-    --primary-foreground: 0 0% 100%;
+    --primary-foreground: 27 86% 6%;
 
-    --secondary: 0 72% 51%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 35 29% 89%;
+    --secondary-foreground: 24 26% 14%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 34 29% 90%;
+    --muted-foreground: 25 12% 34%;
 
-    --accent: 217 91% 60%;
+    --accent: 215 20% 24%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
+    --border: 32 23% 81%;
+    --input: 32 23% 81%;
     --ring: 25 95% 53%;
 
-    --radius: 0.75rem;
+    --radius: 0.875rem;
 
-    --spiritual: 39 100% 50%;
-    --spiritual-foreground: 0 0% 100%;
+    --spiritual: 25 95% 53%;
+    --spiritual-foreground: 27 86% 6%;
 
-    --tech: 217 91% 60%;
+    --tech: 217 75% 50%;
     --tech-foreground: 0 0% 100%;
 
-    --success: 142 76% 36%;
+    --success: 152 58% 34%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 45 93% 47%;
-    --warning-foreground: 0 0% 100%;
+    --warning: 38 85% 44%;
+    --warning-foreground: 27 86% 6%;
 
-    --gradient-warm: linear-gradient(135deg, hsl(25 95% 53%), hsl(0 72% 51%));
-    --gradient-cool: linear-gradient(
-      135deg,
-      hsl(217 91% 60%),
-      hsl(142 76% 36%)
-    );
-    --gradient-spiritual: linear-gradient(
-      135deg,
-      hsl(39 100% 50%),
-      hsl(25 95% 53%)
-    );
+    /* True Optical Apple Liquid Glass — Light */
+    --glass-clear-bg: hsl(var(--card) / .7);
+    --glass-clear-border: hsl(var(--border));
+    --glass-clear-highlight: hsl(var(--card));
 
-    --shadow-spiritual: 0 20px 40px -10px hsl(25 95% 53% / 0.3);
-    --shadow-tech: 0 20px 40px -10px hsl(217 91% 60% / 0.3);
 
-    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+
+    --gradient-warm: linear-gradient(135deg, #f97316, #ea580c);
+    --gradient-cool: linear-gradient(135deg, #334155, #1e293b);
+    --gradient-spiritual: linear-gradient(135deg, #f97316, #ea580c);
+
+    --shadow-spiritual: 0 8px 24px -10px rgba(15, 23, 42, 0.18);
+    --shadow-tech: 0 8px 24px -10px rgba(15, 23, 42, 0.16);
+
+    --sidebar-background: 210 38% 96%;
+    --sidebar-foreground: 24 26% 14%;
+    --sidebar-primary: 25 95% 53%;
+    --sidebar-primary-foreground: 27 86% 6%;
+    --sidebar-accent: 212 24% 90%;
+    --sidebar-accent-foreground: 24 26% 14%;
+    --sidebar-border: 216 20% 84%;
+    --sidebar-ring: 25 95% 53%;
   }
 
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+  :root.dark {
+    /* SomPath Apple Liquid Glass — Dark Mode (#0B1220 / #F4F7FB) */
+    --background: 24 15% 9%;
+    --foreground: 214 44% 97%;
 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    --card: 24 13% 13%;
+    --card-foreground: 214 44% 97%;
 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 24 13% 13%;
+    --popover-foreground: 214 44% 97%;
 
     --primary: 25 95% 53%;
-    --primary-foreground: 0 0% 100%;
+    --primary-foreground: 27 86% 6%;
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 24 10% 21%;
+    --secondary-foreground: 214 44% 97%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 218 24% 16%;
+    --muted-foreground: 34 16% 76%;
 
-    --accent: 217 91% 60%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 215 22% 72%;
+    --accent-foreground: 24 15% 9%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 68% 52%;
+    --destructive-foreground: 214 44% 97%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --border: 216 22% 22%;
+    --input: 216 22% 22%;
+    --ring: 25 95% 53%;
 
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --success: 152 55% 46%;
+    --success-foreground: 24 15% 9%;
+
+    --warning: 38 88% 54%;
+    --warning-foreground: 27 86% 6%;
+
+    /* True Optical Apple Liquid Glass — Dark (luminous translucent layers, never muddy opaque) */
+    --glass-clear-bg: hsl(var(--card) / .7);
+    --glass-clear-border: hsl(var(--border));
+    --glass-clear-highlight: hsl(var(--card));
+
+
+
+
+    --sidebar-background: 220 49% 9%;
+    --sidebar-foreground: 214 44% 97%;
+    --sidebar-primary: 25 95% 53%;
+    --sidebar-primary-foreground: 27 86% 6%;
+    --sidebar-accent: 218 24% 17%;
+    --sidebar-accent-foreground: 214 44% 97%;
+    --sidebar-border: 216 22% 20%;
+    --sidebar-ring: 25 95% 53%;
   }
 }
 
@@ -124,44 +138,98 @@ All colors MUST be HSL.
 
   html {
     scroll-behavior: smooth;
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-ui);
   }
 
   body {
-    @apply bg-background text-foreground min-h-dvh w-full overflow-x-hidden;
+    @apply bg-background text-foreground min-h-dvh w-full overflow-x-clip antialiased;
     font-feature-settings:
       "rlig" 1,
       "calt" 1;
   }
 
-  .section-container {
-    @apply relative h-full w-full overflow-hidden flex flex-col pt-16;
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .liquid-glass-clear, .liquid-glass-frosted, .liquid-glass-dense, .glass-panel {
+    background: hsl(var(--card) / .92);
+    border: 1px solid hsl(var(--border));
+    backdrop-filter: blur(18px);
+  }
+  .liquid-glass-clear { background: hsl(var(--card) / .8); }
+
+  .liquid-icon-tile,
+  .liquid-icon-tile-slate {
+    @apply inline-flex items-center justify-center rounded-xl shrink-0 text-foreground;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--glass-clear-bg);
+    border: 1px solid var(--glass-clear-border);
+    box-shadow: inset 0 1px 0 var(--glass-clear-highlight);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
   }
 
-  .view-content {
-    @apply flex-1 overflow-y-auto scrollbar-hide px-4 py-8;
+  .sompath-ambient-tint {
+    background: linear-gradient(hsl(var(--background) / .45), hsl(var(--background) / .94));
   }
 
-  .glass-panel {
-    @apply bg-black/40 backdrop-blur-3xl border border-white/10 shadow-2xl;
+  .tabular-data {
+    font-variant-numeric: tabular-nums;
   }
 
-  @keyframes scan {
-    0%,
-    100% {
-      top: 0%;
-      opacity: 0.5;
-    }
-    50% {
-      top: 100%;
-      opacity: 1;
-    }
+  .spring-interactive {
+    transition:
+      transform 0.38s linear(0, 0.29, 0.77, 1.04, 1.03, 1, 0.99, 1),
+      opacity 0.2s ease,
+      border-color 0.2s ease,
+      background-color 0.2s ease;
   }
-
-  .animate-scan {
-    animation: scan 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  .spring-interactive:hover {
+    transform: translateY(-2px);
+  }
+  .spring-interactive:active {
+    transform: translateY(0) scale(0.985);
   }
 
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass-clear,
+  .liquid-glass-frosted,
+  .liquid-glass-dense,
+  .glass-panel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: hsl(var(--card)) !important;
+    border-color: hsl(var(--border)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

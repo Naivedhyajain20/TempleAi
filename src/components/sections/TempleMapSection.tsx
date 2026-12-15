@@ -1,227 +1,462 @@
-import { MapPin, Search, Navigation, Accessibility, Box } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import {
+  Map,
+  Box,
+  Layers3,
+  Search,
+  MapPin,
+  Navigation,
+  AlertCircle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
 import Temple3D from "@/components/Temple3D";
-import { MapContainer, TileLayer, useMap } from "react-leaflet";
-import { useState, useEffect } from "react";
+import {
+  MapContainer,
+  TileLayer,
+  Circle,
+  Marker,
+  Popup,
+  useMap,
+} from "react-leaflet";
 import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { cn } from "@/lib/utils";
+import { useSomPath } from "@/contexts/SomPathContext";
+
+import { categories, places } from "../twin/places";
+import { useReadings } from "../twin/useReadings";
+
+const createPinIcon = (color: string, active: boolean) =>
+  L.divIcon({
+    className: "sompath-map-pin",
+    html: `<div style="width:${active ? 22 : 16}px;height:${active ? 22 : 16}px;border-radius:9999px;background:${color};border:3px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.4);"></div>`,
+    iconSize: [active ? 22 : 16, active ? 22 : 16],
+    iconAnchor: [active ? 11 : 8, active ? 11 : 8],
+  });
+
+function MapViewportController({
+  center,
+  zoom,
+}: {
+  center: [number, number];
+  zoom: number;
+}) {
+  const map = useMap();
+  const [lat, lng] = center;
+  useEffect(() => {
+    map.flyTo([lat, lng], zoom, {
+      duration: 0.65,
+      animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+  }, [lat, lng, zoom, map]);
+  return null;
+}
 
 const TempleMapSection = () => {
-  const [showHeatmap, setShowHeatmap] = useState(true);
+  const { selectedFacilityId, setSelectedFacilityId, portalMode } =
+    useSomPath();
+  const [viewMode, setViewMode] = useState<"2d" | "3d">("3d");
+  const [showOverlay, setShowOverlay] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [userLocation, setUserLocation] = useState<[number, number] | null>(
+    null,
+  );
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const [tileError, setTileError] = useState(false);
 
-  const pois = [
-    { name: "Main Gate", icon: "🚪", type: "Entry" },
-    { name: "Garbhagriha", icon: "🕉️", type: "Sacred" },
-    { name: "Prasad Counter", icon: "🍽️", type: "Service" },
-    { name: "Medical Room", icon: "⚕️", type: "Emergency" },
-    { name: "Washrooms", icon: "🚻", type: "Facility" },
-    { name: "Water Points", icon: "💧", type: "Facility" },
-  ];
+  const { zones } = useReadings();
+  // Project the illustrative model onto the campus at its shrine anchor.
+  const CAMPUS_FACILITIES = useMemo(
+    () =>
+      places.map((p) => {
+        const zone = zones.find((z) => z.id === p.zone);
+        const [x, , z] = p.position;
+        const coords: [number, number] = [
+          20.88802 - z / 111320,
+          70.40122 + (x + 20) / 104000,
+        ];
+        const intensity = zone ? zone.currentCount / zone.capacity : null;
+        return {
+          id: p.id,
+          name: p.label,
+          category: categories[p.category],
+          description: p.description,
+          coords,
+          intensity,
+          source: zone?.capturedAt
+            ? "Snapshot · " + new Date(zone.capturedAt).toLocaleString()
+            : "Sample",
+          crowdLevel: !zone
+            ? "—"
+            : zone.status === "High Alert"
+              ? "High"
+              : zone.status === "Busy"
+                ? "Moderate"
+                : "Low",
+          color: !zone
+            ? "#64748b"
+            : zone.status === "High Alert"
+              ? "#ef4444"
+              : zone.status === "Busy"
+                ? "#f59e0b"
+                : "#10b981",
+        };
+      }),
+    [zones],
+  );
+  const DEMO_OVERLAY_ZONES = CAMPUS_FACILITIES.filter(
+    (p) => p.intensity !== null,
+  );
+  const activeFacilityId = selectedFacilityId || "sanctum";
 
-  // Mock crowd density data points [lat, lng, intensity]
-  const crowdData = [
-    [23.02295, 72.57819, 0.8], // Main gate - high crowd
-    [23.02305, 72.57825, 0.6], // Garbhagriha area - medium
-    [23.02285, 72.57815, 0.4], // Prasad counter - low
-    [23.02315, 72.57835, 0.9], // Another high crowd area
-    [23.02275, 72.57805, 0.3], // Low crowd area
-    [23.02325, 72.57845, 0.7], // Medium-high
-  ];
+  const filteredFacilities = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q)
+      return [...CAMPUS_FACILITIES].sort(
+        (a, b) =>
+          Number(b.id === activeFacilityId) - Number(a.id === activeFacilityId),
+      );
+    return CAMPUS_FACILITIES.filter(
+      (f) =>
+        f.name.toLowerCase().includes(q) ||
+        f.category.toLowerCase().includes(q) ||
+        f.description.toLowerCase().includes(q),
+    );
+  }, [searchQuery, CAMPUS_FACILITIES, activeFacilityId]);
 
-  // Heatmap Layer Component
-  const HeatmapLayer: React.FC = () => {
-    const map = useMap();
+  const selectedFacility =
+    CAMPUS_FACILITIES.find((f) => f.id === activeFacilityId) ??
+    CAMPUS_FACILITIES[0];
 
-    useEffect(() => {
-      const circles: L.Circle[] = [];
-
-      if (showHeatmap) {
-        console.log("Adding heatmap circles...");
-        crowdData.forEach(([lat, lng, intensity], index) => {
-          // Map intensity (0-1) to color
-          let color = "green";
-          if (intensity > 0.8) color = "darkred";
-          else if (intensity > 0.6) color = "red";
-          else if (intensity > 0.4) color = "orange";
-          else if (intensity > 0.2) color = "yellow";
-
-          console.log(`Adding circle ${index}:`, {
-            lat,
-            lng,
-            intensity,
-            color,
-          });
-
-          const circle = L.circle([lat, lng], {
-            color: color,
-            fillColor: color,
-            fillOpacity: intensity * 0.6,
-            radius: 50 + intensity * 100, // Larger radius for visibility
-            weight: 2,
-          }).addTo(map);
-
-          circles.push(circle);
-        });
-        console.log(`Added ${circles.length} circles to map`);
-      }
-
-      return () => {
-        console.log("Removing heatmap circles...");
-        circles.forEach((circle) => {
-          if (map.hasLayer(circle)) {
-            map.removeLayer(circle);
-          }
-        });
-      };
-    }, [map, showHeatmap]);
-
-    return <></>;
+  const handleSelectFacility = (id: string) => {
+    setUserLocation(null);
+    setLocationNotice(null);
+    setSelectedFacilityId(id);
   };
+
+  const handleLocateMe = () => {
+    setLocationNotice(null);
+    if (!navigator.geolocation) {
+      setLocationNotice("Geolocation is not supported by this browser.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation([pos.coords.latitude, pos.coords.longitude]);
+        setLocationNotice("Location updated on 2D map.");
+      },
+      () => {
+        setLocationNotice(
+          "Location access denied or unavailable. Showing demo campus map.",
+        );
+      },
+      { timeout: 6000 },
+    );
+  };
+
+  const mapCenter: [number, number] = userLocation ?? selectedFacility.coords;
+
+  const toolbar = (
+    <div
+      className={cn(
+        "sticky top-[78px] z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm",
+        portalMode === "admin" && "lg:top-3",
+      )}
+    >
+      <div
+        role="group"
+        aria-label="Map view"
+        className="flex flex-1 sm:flex-none items-center gap-1 rounded-xl bg-muted p-1"
+      >
+        {(["2d", "3d"] as const).map((mode) => {
+          const Icon = mode === "2d" ? Map : Box;
+          return (
+            <Button
+              key={mode}
+              type="button"
+              aria-pressed={viewMode === mode}
+              variant={viewMode === mode ? "default" : "ghost"}
+              className="h-11 flex-1 rounded-lg gap-2 sm:min-w-32"
+              onClick={() => {
+                if (viewMode === mode) return;
+                setViewMode(mode);
+                setTileError(false);
+                document
+                  .getElementById("temple-map")
+                  ?.scrollIntoView({ block: "start" });
+              }}
+            >
+              <Icon size={17} aria-hidden="true" />
+              {mode === "2d" ? "2D Map" : "3D Model"}
+            </Button>
+          );
+        })}
+      </div>
+      {viewMode === "2d" && (
+        <div className="flex w-full items-center gap-1 sm:ml-auto sm:w-auto">
+          <Button
+            type="button"
+            aria-pressed={showOverlay}
+            variant={showOverlay ? "secondary" : "ghost"}
+            className="flex-1 gap-2 rounded-lg"
+            onClick={() => setShowOverlay((v) => !v)}
+          >
+            <Layers3 size={16} aria-hidden="true" />
+            Crowd overlay
+            <span className="text-xs">{showOverlay ? "On" : "Off"}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-2 rounded-lg"
+            onClick={handleLocateMe}
+          >
+            <Navigation size={16} aria-hidden="true" />
+            Locate
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <section
       id="temple-map"
-      className="py-24 bg-gradient-to-br from-emerald-50 via-background to-teal-50 dark:from-emerald-950/20 dark:via-background dark:to-teal-950/20"
+      className="scroll-mt-20 px-2 sm:px-5 max-w-[1700px] mx-auto space-y-3"
     >
-      <div className="container mx-auto px-4">
-        <div className="text-center max-w-3xl mx-auto mb-12 animate-fade-in">
-          <Badge className="mb-4 bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900 dark:text-emerald-300">
-            <MapPin className="w-3 h-3 mr-1" />
-            Interactive Navigation
-          </Badge>
-          <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            Temple Map & Navigation
-          </h2>
-          <p className="text-xl text-muted-foreground">
-            Explore with interactive 2D map or immersive 3D visualization
-          </p>
-        </div>
-
-        {/* Map View Tabs */}
-        <Tabs defaultValue="2d" className="max-w-7xl mx-auto">
-          <TabsList className="grid w-full max-w-md mx-auto grid-cols-2 mb-8">
-            <TabsTrigger value="3d" className="flex items-center gap-2">
-              <Box className="w-4 h-4" />
-              3D Model
-            </TabsTrigger>
-            <TabsTrigger value="2d" className="flex items-center gap-2">
-              <MapPin className="w-4 h-4" />
-              2D Map
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="3d" className="animate-fade-in">
-            <Temple3D />
-          </TabsContent>
-
-          <TabsContent value="2d" className="animate-fade-in">
-            <div className="max-w-6xl mx-auto">
-              {/* Map Controls */}
-              <div className="flex flex-wrap gap-3 mb-6">
-                <Button variant="outline" size="sm">
-                  <Search className="w-4 h-4 mr-2" />
-                  Search POI
-                </Button>
-                <Button variant="outline" size="sm">
-                  <Navigation className="w-4 h-4 mr-2" />
-                  My Location
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="ml-auto"
-                  onClick={() => setShowHeatmap(!showHeatmap)}
-                >
-                  {showHeatmap ? "Hide" : "Show"} Heatmap
-                </Button>
+      {toolbar}
+      {locationNotice && viewMode === "2d" && (
+        <p className="text-sm px-2" role="status">
+          {locationNotice}
+        </p>
+      )}
+      {viewMode === "3d" ? (
+        <Temple3D
+          dashboard
+          selectedHotspotId={selectedFacilityId}
+          onSelectHotspot={(p) => setSelectedFacilityId(p?.id ?? null)}
+          className="h-[calc(100dvh-168px)] min-h-[490px]"
+        />
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5">
+                <span className="liquid-icon-tile" aria-hidden="true">
+                  <Map className="w-5 h-5" />
+                </span>
+                <Badge variant="outline" className="text-xs font-semibold">
+                  Illustrative positions. Follow on-site signs.
+                </Badge>
               </div>
-
-              <div className="grid lg:grid-cols-3 gap-6">
-                {/* Map Display */}
-                <div className="lg:col-span-2 animate-scale-in">
-                  <div className="aspect-video rounded-2xl border-2 border-border shadow-lg overflow-hidden">
-                    <MapContainer
-                      center={[23.02295, 72.57819]}
-                      zoom={18}
-                      style={{ height: "100%", width: "100%" }}
-                      className="leaflet-container"
-                    >
-                      <TileLayer
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                      />
-                      <HeatmapLayer />
-                    </MapContainer>
-                  </div>
-
-                  {/* Map Legend */}
-                  <div className="mt-4 p-4 rounded-lg bg-card border border-border">
-                    <div className="text-sm font-semibold mb-2">
-                      Crowd Density
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 bg-green-500 rounded"></div>
-                        <span className="text-xs">Low</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 bg-yellow-500 rounded"></div>
-                        <span className="text-xs">Medium</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 bg-red-500 rounded"></div>
-                        <span className="text-xs">High</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* POI List */}
-                <div className="animate-slide-in-right">
-                  <div className="p-6 rounded-2xl bg-card border border-border shadow-lg">
-                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                      <MapPin className="w-5 h-5 text-primary" />
-                      Points of Interest
-                    </h3>
-                    <div className="space-y-3 max-h-96 overflow-y-auto">
-                      {pois.map((poi, index) => (
-                        <div
-                          key={index}
-                          className="p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="text-2xl">{poi.icon}</span>
-                            <div className="flex-1">
-                              <div className="font-medium text-sm">
-                                {poi.name}
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                {poi.type}
-                              </div>
-                            </div>
-                            <Navigation className="w-4 h-4 text-primary" />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 p-4 rounded-lg bg-success/10 border border-success/20">
-                    <div className="flex items-center gap-2">
-                      <Navigation className="w-4 h-4 text-success" />
-                      <span className="text-sm font-medium text-success">
-                        Location services enabled
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+                Campus Map &amp; 3D Temple
+              </h2>
             </div>
-          </TabsContent>
-        </Tabs>
-      </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="w-2.5 h-2.5 rounded-full bg-emerald-500"
+                  aria-hidden="true"
+                />
+                Low
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="w-2.5 h-2.5 rounded-full bg-amber-500"
+                  aria-hidden="true"
+                />
+                Moderate
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="w-2.5 h-2.5 rounded-full bg-red-500"
+                  aria-hidden="true"
+                />
+                High
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] gap-3">
+            <div className="flex min-w-0 flex-col lg:h-[640px] rounded-2xl border border-border bg-card p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-sm flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-primary" aria-hidden="true" />
+                  Campus Directory
+                </span>
+                <span className="text-muted-foreground tabular-data">
+                  {filteredFacilities.length} places
+                </span>
+              </div>
+
+              <div className="relative">
+                <Search
+                  className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search gates, water, prasad..."
+                  aria-label="Search temple facilities"
+                  className="pl-8 h-9 text-xs bg-background/70"
+                />
+              </div>
+
+              {filteredFacilities.length === 0 ? (
+                <div className="p-4 rounded-xl border border-dashed border-border text-center space-y-2 text-xs">
+                  <div className="font-semibold">No matching facilities</div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSearchQuery("")}
+                  >
+                    Clear Search
+                  </Button>
+                </div>
+              ) : (
+                <div className="max-h-36 lg:max-h-none lg:flex-1 overflow-y-auto space-y-1.5 pr-1">
+                  {filteredFacilities.map((facility) => {
+                    const selected = facility.id === activeFacilityId;
+                    return (
+                      <button
+                        key={facility.id}
+                        type="button"
+                        onClick={() => handleSelectFacility(facility.id)}
+                        className={cn(
+                          "w-full text-left p-3 rounded-xl border transition-colors cursor-pointer",
+                          selected
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background/55 border-border/60 hover:border-primary/40",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-xs truncate">
+                            {facility.name}
+                          </span>
+                          <span className="text-[10px] font-semibold opacity-80 shrink-0">
+                            {facility.crowdLevel}
+                          </span>
+                        </div>
+                        <p
+                          className={cn(
+                            "text-[11px] mt-1 line-clamp-2",
+                            selected
+                              ? "text-primary-foreground/85"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {facility.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="relative isolate z-0 min-w-0 overflow-hidden rounded-2xl border border-border h-[460px] lg:h-[640px]">
+              {tileError ? (
+                <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-muted/40">
+                  <AlertCircle
+                    className="w-8 h-8 text-warning"
+                    aria-hidden="true"
+                  />
+                  <div className="font-semibold text-sm">
+                    Map tiles could not be loaded
+                  </div>
+                  <p className="text-xs text-muted-foreground max-w-sm">
+                    Switch to the 3D Model view or pick a facility from the
+                    directory.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setViewMode("3d")}
+                  >
+                    Switch to 3D View
+                  </Button>
+                </div>
+              ) : (
+                <MapContainer
+                  center={selectedFacility.coords}
+                  zoom={18}
+                  style={{ height: "100%", width: "100%" }}
+                >
+                  <TileLayer
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    eventHandlers={{
+                      tileerror: () => setTileError(true),
+                    }}
+                  />
+                  <MapViewportController center={mapCenter} zoom={18} />
+
+                  {showOverlay &&
+                    DEMO_OVERLAY_ZONES.map((z, idx) => {
+                      const color =
+                        z.intensity >= 0.85
+                          ? "#ef4444"
+                          : z.intensity >= 0.65
+                            ? "#f59e0b"
+                            : "#10b981";
+                      return (
+                        <Circle
+                          key={idx}
+                          center={z.coords}
+                          radius={12 + Math.min(z.intensity, 1) * 14}
+                          pathOptions={{
+                            color,
+                            fillColor: color,
+                            fillOpacity: 0.35,
+                            weight: 2,
+                          }}
+                        >
+                          <Popup>
+                            <div className="text-xs font-semibold">
+                              {z.name}
+                            </div>
+                            <div className="text-[11px]">{z.source}</div>
+                          </Popup>
+                        </Circle>
+                      );
+                    })}
+
+                  {CAMPUS_FACILITIES.map((f) => (
+                    <Marker
+                      key={f.id}
+                      position={f.coords}
+                      icon={createPinIcon(f.color, f.id === activeFacilityId)}
+                      eventHandlers={{
+                        click: () => handleSelectFacility(f.id),
+                      }}
+                    >
+                      <Popup>
+                        <div className="text-xs space-y-0.5">
+                          <div className="font-bold">{f.name}</div>
+                          <div>{f.description}</div>
+                        </div>
+                      </Popup>
+                    </Marker>
+                  ))}
+
+                  {userLocation && (
+                    <Marker
+                      position={userLocation}
+                      icon={createPinIcon("#2563eb", true)}
+                    >
+                      <Popup>Your current location</Popup>
+                    </Marker>
+                  )}
+                </MapContainer>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

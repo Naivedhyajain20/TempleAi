@@ -1,112 +1,274 @@
-import { Car, MapPin, Bus, Navigation, BarChart3 } from "lucide-react";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { CarFront, Bus, Footprints, MapPin, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SPRING_SNAPPY, SECTION_TRANSITION } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+import { useSomPath } from "@/contexts/SomPathContext";
+
+type TravelMode = "car" | "shuttle" | "walking";
+
+const PARKING_ZONES = [
+  {
+    name: "Zone A · North Pilgrim Lot",
+    occupied: 158,
+    capacity: 500,
+    walkTime: "6 min walk to North Gate",
+    note: "Cars, SUVs & family vans",
+  },
+  {
+    name: "Zone B · East Two-Wheeler Bay",
+    occupied: 60,
+    capacity: 240,
+    walkTime: "3 min walk to East Gate",
+    note: "Two-wheelers & cycles",
+  },
+  {
+    name: "Zone C · Senior & Priority Drop",
+    occupied: 42,
+    capacity: 60,
+    walkTime: "2 min step-free ramp to South Gate",
+    note: "Wheelchair & senior drop-off",
+  },
+];
+
+const SHUTTLE_ROUTES = [
+  {
+    route: "Somnath Railway Station Loop",
+    pickup: "Station Forecourt Bay 2",
+    cadence: "Every 15 mins (05:30 AM – 09:30 PM)",
+    dropoff: "North Gate Shuttle Plaza",
+  },
+  {
+    route: "Veraval Bus Stand Express",
+    pickup: "Platform 4 Pilgrim Stand",
+    cadence: "Every 20 mins (06:00 AM – 09:00 PM)",
+    dropoff: "East Gate Promenade",
+  },
+  {
+    route: "Overflow Lot Electric Cart",
+    pickup: "Zone A North Parking",
+    cadence: "Continuous 5-min loop",
+    dropoff: "South Gate Accessibility Desk",
+  },
+];
+
+const WALKING_CORRIDORS = [
+  {
+    name: "Triveni Promenade Approach",
+    distance: "420 m · ~6 min walk",
+    surface: "Flat stone paving with curb ramps and shaded resting canopies",
+    facilities: "Drinking water every 120 m · Help desk at East Gate",
+  },
+  {
+    name: "Seafront Link Corridor",
+    distance: "350 m · ~5 min walk",
+    surface: "Wide pedestrian walkway closed to motor vehicles during peak hours",
+    facilities: "Shoe-stand and washrooms before security screening",
+  },
+];
 
 const TrafficManagementSection = () => {
-  const features = [
-    {
-      icon: Car,
-      title: "Live Parking Status",
-      description: "Real-time availability of parking spaces",
-      value: "342 / 500",
-      status: "Available",
-    },
-    {
-      icon: BarChart3,
-      title: "Vehicle Counting",
-      description: "Automated entry/exit vehicle tracking",
-      value: "2,456",
-      status: "Today",
-    },
-    {
-      icon: Bus,
-      title: "Shuttle Services",
-      description: "Live shuttle bus timings and routes",
-      value: "Every 15min",
-      status: "Active",
-    },
-    {
-      icon: Navigation,
-      title: "Traffic Diversion",
-      description: "Real-time route optimization alerts",
-      value: "3 Routes",
-      status: "Optimized",
-    },
-  ];
+  const { navigateToSection } = useSomPath();
+  const [mode, setMode] = useState<TravelMode>("car");
 
   return (
-    <section id="traffic-management" className="py-24 bg-gradient-to-br from-blue-50 via-background to-indigo-50 dark:from-blue-950/20 dark:via-background dark:to-indigo-950/20">
-      <div className="container mx-auto px-4">
-        <div className="text-center max-w-3xl mx-auto mb-16 animate-fade-in">
-          <Badge className="mb-4 bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900 dark:text-blue-300">
-            <Car className="w-3 h-3 mr-1" />
-            Smart Mobility
-          </Badge>
-          <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            Intelligent Traffic & Parking
-          </h2>
-          <p className="text-xl text-muted-foreground">
-            AI-powered traffic management reduces congestion and improves pilgrim
-            accessibility
-          </p>
-        </div>
+    <section id="traffic-management" className="py-10 sm:py-14">
+      <div className="container mx-auto px-4 sm:px-6 space-y-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex items-center gap-3">
+              <span className="liquid-icon-tile-slate" aria-hidden="true">
+                <CarFront className="w-5 h-5" />
+              </span>
+              <Badge variant="outline" className="text-xs font-semibold">
+                Sample Arrival Estimates
+              </Badge>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              Traffic, parking & arrival routes
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground">
+              Choose how you are arriving to see sample parking availability, shuttle drop-offs, or
+              pedestrian paths to the gates. Live occupancy is unavailable. Check signs on arrival.
+            </p>
+          </div>
 
-        <div className="grid md:grid-cols-2 gap-6 max-w-5xl mx-auto mb-12">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className="p-6 rounded-xl bg-card border border-border hover:shadow-lg hover:border-accent/50 transition-all duration-300 animate-scale-in"
-              style={{ animationDelay: `${index * 100}ms` }}
-            >
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-lg bg-accent/10">
-                  <feature.icon className="w-6 h-6 text-accent" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-lg font-semibold">{feature.title}</h3>
-                    <Badge variant="outline" className="text-xs">
-                      {feature.status}
-                    </Badge>
-                  </div>
-                  <p className="text-muted-foreground text-sm mb-3">
-                    {feature.description}
-                  </p>
-                  <div className="text-2xl font-bold text-accent">
-                    {feature.value}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Integration Info */}
-        <div className="max-w-4xl mx-auto p-8 rounded-2xl bg-gradient-to-r from-blue-500/10 to-indigo-500/10 border border-blue-200 animate-scale-in">
-          <h3 className="text-2xl font-bold mb-4 text-center">
-            Integrated with City Traffic Control
-          </h3>
-          <p className="text-center text-muted-foreground mb-6">
-            Our system seamlessly integrates with local police and traffic
-            authorities for coordinated management
-          </p>
-          <div className="grid md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-lg bg-card text-center">
-              <MapPin className="w-8 h-8 text-accent mx-auto mb-2" />
-              <div className="font-semibold">GPS Tracking</div>
-              <div className="text-sm text-muted-foreground">All shuttles</div>
-            </div>
-            <div className="p-4 rounded-lg bg-card text-center">
-              <Navigation className="w-8 h-8 text-accent mx-auto mb-2" />
-              <div className="font-semibold">Smart Routing</div>
-              <div className="text-sm text-muted-foreground">AI optimized</div>
-            </div>
-            <div className="p-4 rounded-lg bg-card text-center">
-              <BarChart3 className="w-8 h-8 text-accent mx-auto mb-2" />
-              <div className="font-semibold">Analytics</div>
-              <div className="text-sm text-muted-foreground">Real-time data</div>
-            </div>
+          {/* Clear Glass Segmented Control with Gliding Pill */}
+          <div
+            className="liquid-glass-clear rounded-2xl p-1 inline-flex items-center gap-1 self-start md:self-auto"
+            role="tablist"
+            aria-label="Arrival travel mode"
+          >
+            {(
+              [
+                { id: "car", label: "Car", icon: CarFront },
+                { id: "shuttle", label: "Shuttle", icon: Bus },
+                { id: "walking", label: "Walking", icon: Footprints },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMode(item.id)}
+                  className={cn(
+                    "relative px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer",
+                    active ? "text-primary-foreground" : "text-foreground/75 hover:text-foreground",
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="traffic-mode-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 rounded-xl bg-primary shadow-sm"
+                    />
+                  )}
+                  <Icon className="w-4 h-4 relative z-10" aria-hidden="true" />
+                  <span className="relative z-10">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
+
+        {/* Mode Content with Smooth Transition */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={mode}
+            variants={SECTION_TRANSITION}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+          >
+        {mode === "car" && (
+          <div className="grid md:grid-cols-3 gap-5">
+            {PARKING_ZONES.map((zone) => {
+              const available = zone.capacity - zone.occupied;
+              const availablePct = Math.round((available / zone.capacity) * 100);
+              const isTight = availablePct < 35;
+              return (
+                <div key={zone.name} className="liquid-glass-dense rounded-3xl p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-base">{zone.name}</h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">{zone.note}</p>
+                    </div>
+                    <Badge
+                      className={cn(
+                        "text-[11px] font-semibold tabular-data",
+                        isTight
+                          ? "bg-warning/20 text-warning-foreground border-warning/40 dark:text-amber-300"
+                          : "bg-success/15 text-success border-success/30",
+                      )}
+                      variant="outline"
+                    >
+                      {isTight ? "Filling" : "Open"}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1.5 tabular-data">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Spots available (sample)</span>
+                      <span className="font-bold">
+                        {available} / {zone.capacity} ({availablePct}%)
+                      </span>
+                    </div>
+                    <div
+                      className="h-2.5 rounded-full bg-muted overflow-hidden"
+                      role="progressbar"
+                      aria-valuenow={availablePct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${zone.name} availability ${availablePct}%`}
+                    >
+                      <div
+                        className={cn(
+                          "h-full w-full origin-left rounded-full transition-transform duration-300",
+                          isTight ? "bg-warning" : "bg-success",
+                        )}
+                        style={{ transform: `scaleX(${availablePct / 100})` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-border flex items-center gap-2 text-xs text-muted-foreground">
+                    <MapPin className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                    <span>{zone.walkTime}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {mode === "shuttle" && (
+          <div className="grid md:grid-cols-3 gap-5">
+            {SHUTTLE_ROUTES.map((shuttle) => (
+              <div key={shuttle.route} className="liquid-glass-dense rounded-3xl p-5 space-y-3.5">
+                <div className="flex items-center gap-2.5">
+                  <Bus className="w-5 h-5 text-accent shrink-0" aria-hidden="true" />
+                  <h3 className="font-bold text-base">{shuttle.route}</h3>
+                </div>
+                <dl className="space-y-2 text-xs">
+                  <div className="p-2.5 rounded-xl bg-muted/60">
+                    <dt className="text-muted-foreground">Pickup</dt>
+                    <dd className="font-semibold mt-0.5">{shuttle.pickup}</dd>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-muted/60">
+                    <dt className="text-muted-foreground">Departure Schedule (Sample)</dt>
+                    <dd className="font-semibold mt-0.5 tabular-data">{shuttle.cadence}</dd>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-muted/60">
+                    <dt className="text-muted-foreground">Drop-off</dt>
+                    <dd className="font-semibold mt-0.5">{shuttle.dropoff}</dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {mode === "walking" && (
+          <div className="grid md:grid-cols-2 gap-5">
+            {WALKING_CORRIDORS.map((corridor) => (
+              <div
+                key={corridor.name}
+                className="liquid-glass-dense rounded-3xl p-6 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-lg">{corridor.name}</h3>
+                    <Badge variant="outline" className="tabular-data">
+                      {corridor.distance}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">{corridor.surface}</p>
+                  <p className="text-xs font-medium text-foreground/85">{corridor.facilities}</p>
+                </div>
+
+                <div>
+                  <Button
+                    type="button"
+                    onClick={() => navigateToSection("temple-map", { facilityId: "entry-gate" })}
+                    className="rounded-xl font-semibold"
+                  >
+                    <MapPin className="w-4 h-4 mr-2" aria-hidden="true" />
+                    Open Temple Map
+                    <ArrowRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </section>
   );

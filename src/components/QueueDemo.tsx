@@ -1,255 +1,380 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Ticket, Clock, Users, CheckCircle2, User, Phone } from "lucide-react";
+import {
+  Ticket,
+  Clock3,
+  Users,
+  CheckCircle2,
+  RotateCcw,
+  FastForward,
+} from "lucide-react";
 import { toast } from "sonner";
+import { useSomPath } from "@/contexts/SomPathContext";
+import { SPRING_SNAPPY, SPRING_GENTLE } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
-interface QueueToken {
-  id: string;
-  number: number;
-  name: string;
-  phone: string;
-  status: "waiting" | "processing" | "completed";
-  waitTime: number;
-  position: number;
-}
+import type { DemoToken } from "@/contexts/useVisitQueue";
 
 const QueueDemo = () => {
-  const [tokens, setTokens] = useState<QueueToken[]>([]);
-  const [currentServing, setCurrentServing] = useState(142);
-  const [totalServed, setTotalServed] = useState(2345);
-  const [avgWaitTime, setAvgWaitTime] = useState(45);
-  const [queueLength, setQueueLength] = useState(23);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const { queue } = useSomPath();
+  const { currentServing, myToken, setMyToken, tokenStage, advanceDemoQueue } =
+    queue;
+  const [partyLabel, setPartyLabel] = useState("");
+  const [partySize, setPartySize] = useState(2);
+  const [lane, setLane] = useState<"General" | "Senior Priority">("General");
+  const visitorsAhead = myToken
+    ? queue.ahead
+    : lane === "Senior Priority"
+      ? 3
+      : 6;
+  const estimatedWaitMins = myToken ? queue.waitMinutes : visitorsAhead * 2;
 
-  // Simulate real-time queue updates
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentServing((prev) => prev + 1);
-      setTotalServed((prev) => prev + 1);
-      setAvgWaitTime((prev) => Math.max(20, prev + Math.floor(Math.random() * 5) - 2));
-      setQueueLength((prev) => Math.max(10, prev + Math.floor(Math.random() * 5) - 2));
+  const issueDemoToken = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = partyLabel.trim() || "Pilgrim Party";
+    const offset = lane === "Senior Priority" ? 3 : 6;
+    const tokenNumber = currentServing + offset;
 
-      // Update token statuses
-      setTokens((prevTokens) =>
-        prevTokens.map((token) => {
-          if (token.status === "waiting" && token.position <= 2) {
-            return { ...token, status: "processing" as const };
-          }
-          if (token.status === "processing") {
-            return { ...token, status: "completed" as const };
-          }
-          if (token.status === "waiting") {
-            return {
-              ...token,
-              position: Math.max(1, token.position - 1),
-              waitTime: Math.max(5, token.waitTime - 2),
-            };
-          }
-          return token;
-        }).filter((token) => token.status !== "completed")
-      );
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const generateToken = () => {
-    if (!name.trim()) {
-      toast.error("Please enter your name");
-      return;
-    }
-    if (!phone.trim()) {
-      toast.error("Please enter your phone number");
-      return;
-    }
-    if (phone.length < 10) {
-      toast.error("Please enter a valid phone number");
-      return;
-    }
-
-    const newToken: QueueToken = {
-      id: `TKN${Date.now()}`,
-      number: currentServing + queueLength + tokens.length + 1,
-      name: name.trim(),
-      phone: phone.trim(),
-      status: "waiting",
-      waitTime: avgWaitTime + tokens.length * 5,
-      position: queueLength + tokens.length + 1,
+    const nextToken: DemoToken = {
+      started: Date.now(),
+      id: `DEMO-${tokenNumber}`,
+      number: tokenNumber,
+      label: cleaned,
+      partySize,
+      lane,
+      issuedAtServing: currentServing,
+      targetServing: tokenNumber,
     };
 
-    setTokens((prev) => [...prev, newToken]);
-    toast.success(`Token Generated: #${newToken.number}`, {
-      description: `Welcome ${newToken.name}! Position: ${newToken.position} | Wait: ~${newToken.waitTime} mins`,
+    setMyToken(nextToken);
+    toast.success(`Demo Token #${nextToken.number} issued`, {
+      description: `Simulated pass for ${nextToken.label} (${nextToken.lane}).`,
     });
-
-    // Clear form
-    setName("");
-    setPhone("");
   };
 
   return (
     <div className="space-y-6">
-      {/* Live Stats Dashboard */}
-      <div className="grid md:grid-cols-4 gap-4">
-        <div className="p-6 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 animate-scale-in">
-          <div className="flex items-center justify-between mb-2">
-            <Users className="w-8 h-8 text-primary" />
-            <Badge variant="outline" className="animate-pulse">Live</Badge>
+      {/* Compact Coherent Status Strip */}
+      <div className="liquid-glass-frosted rounded-3xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-data">
+        <div className="flex items-center gap-3.5 sm:border-r sm:border-border/60 sm:pr-4">
+          <div className="liquid-icon-tile" aria-hidden="true">
+            <Ticket className="w-5 h-5 text-primary" />
           </div>
-          <div className="text-3xl font-bold text-primary mb-1">{currentServing}</div>
-          <div className="text-sm text-muted-foreground">Currently Serving</div>
+          <div>
+            <div className="text-xs text-muted-foreground font-medium">
+              Now serving
+            </div>
+            <div className="text-2xl sm:text-3xl font-bold text-primary">
+              #{currentServing}
+            </div>
+          </div>
         </div>
 
-        <div className="p-6 rounded-xl bg-gradient-to-br from-accent/10 to-accent/5 border border-accent/20 animate-scale-in" style={{ animationDelay: "100ms" }}>
-          <div className="flex items-center justify-between mb-2">
-            <CheckCircle2 className="w-8 h-8 text-accent" />
+        <div className="flex items-center gap-3.5 sm:border-r sm:border-border/60 sm:pr-4">
+          <div className="liquid-icon-tile" aria-hidden="true">
+            <Clock3 className="w-5 h-5" />
           </div>
-          <div className="text-3xl font-bold text-accent mb-1">{totalServed}</div>
-          <div className="text-sm text-muted-foreground">Total Served Today</div>
+          <div>
+            <div className="text-xs text-muted-foreground font-medium">
+              Estimated wait
+            </div>
+            <div className="text-2xl sm:text-3xl font-bold">
+              {tokenStage === "served" ? "0m" : `~${estimatedWaitMins}m`}
+            </div>
+          </div>
         </div>
 
-        <div className="p-6 rounded-xl bg-gradient-to-br from-orange-500/10 to-orange-500/5 border border-orange-500/20 animate-scale-in" style={{ animationDelay: "200ms" }}>
-          <div className="flex items-center justify-between mb-2">
-            <Clock className="w-8 h-8 text-orange-500" />
+        <div className="flex items-center gap-3.5">
+          <div className="liquid-icon-tile" aria-hidden="true">
+            <Users className="w-5 h-5" />
           </div>
-          <div className="text-3xl font-bold text-orange-500 mb-1">{avgWaitTime}m</div>
-          <div className="text-sm text-muted-foreground">Avg Wait Time</div>
-        </div>
-
-        <div className="p-6 rounded-xl bg-gradient-to-br from-cyan-500/10 to-cyan-500/5 border border-cyan-500/20 animate-scale-in" style={{ animationDelay: "300ms" }}>
-          <div className="flex items-center justify-between mb-2">
-            <Ticket className="w-8 h-8 text-cyan-500" />
+          <div>
+            <div className="text-xs text-muted-foreground font-medium">
+              Groups ahead
+            </div>
+            <div className="text-2xl sm:text-3xl font-bold">
+              {visitorsAhead}
+            </div>
           </div>
-          <div className="text-3xl font-bold text-cyan-500 mb-1">{queueLength}</div>
-          <div className="text-sm text-muted-foreground">In Queue</div>
         </div>
       </div>
 
-      {/* Token Generation */}
-      <div className="p-8 rounded-2xl bg-gradient-to-r from-primary/5 to-accent/5 border border-border">
-        <h3 className="text-2xl font-bold mb-2">Get Your Digital Token</h3>
-        <p className="text-muted-foreground mb-6">
-          Enter your details to generate a token and track your queue position in real-time
-        </p>
-        <div className="grid md:grid-cols-3 gap-4 items-end">
-          <div>
-            <label className="text-sm font-medium mb-2 block">
-              <User className="w-4 h-4 inline mr-1" />
-              Your Name
-            </label>
-            <Input
-              placeholder="Enter your name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={100}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium mb-2 block">
-              <Phone className="w-4 h-4 inline mr-1" />
-              Phone Number
-            </label>
-            <Input
-              placeholder="Enter phone number"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-              maxLength={10}
-              type="tel"
-            />
-          </div>
-          <Button
-            size="lg"
-            onClick={generateToken}
-            className="bg-gradient-to-r from-primary to-accent hover:opacity-90 transition-opacity"
-          >
-            <Ticket className="w-5 h-5 mr-2" />
-            Generate Token
-          </Button>
-        </div>
-      </div>
+      {/* Form + Apple Wallet Boarding Pass */}
+      <div className="grid lg:grid-cols-12 gap-6 items-stretch">
+        <form
+          onSubmit={issueDemoToken}
+          className="lg:col-span-5 liquid-glass-dense rounded-3xl p-5 sm:p-6 space-y-4 flex flex-col justify-between"
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-lg font-bold">Issue a demo pass</h3>
+              <Badge variant="outline" className="text-[11px]">
+                Simulated Demo
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Use a nickname. Your demo pass stays in this browser for one day
+              or until reset. The line advances every two minutes.
+            </p>
 
-      {/* Active Tokens */}
-      {tokens.length > 0 && (
-        <div className="space-y-4">
-          <h3 className="text-xl font-bold">Your Active Tokens</h3>
-          {tokens.map((token, index) => (
-            <div
-              key={token.id}
-              className="p-6 rounded-xl bg-card border border-border hover:shadow-lg transition-all animate-scale-in"
-              style={{ animationDelay: `${index * 100}ms` }}
-            >
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center">
-                    <span className="text-2xl font-bold text-primary-foreground">
-                      {token.number}
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-lg font-semibold mb-1">
-                      {token.name}
-                    </div>
-                    <div className="text-sm text-muted-foreground flex items-center gap-3">
-                      <span className="flex items-center gap-1">
-                        <Ticket className="w-3 h-3" />
-                        #{token.number}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Phone className="w-3 h-3" />
-                        {token.phone}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+            <div>
+              <label
+                htmlFor="demo-party-label"
+                className="text-xs font-medium block mb-1.5"
+              >
+                Party label (optional)
+              </label>
+              <Input
+                id="demo-party-label"
+                placeholder="e.g., Family Group or Pilgrim"
+                value={partyLabel}
+                onChange={(e) => setPartyLabel(e.target.value)}
+                maxLength={40}
+                className="bg-background/60"
+              />
+            </div>
 
-                <div className="flex-1 max-w-md space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Queue Progress</span>
-                    <Badge
-                      variant={
-                        token.status === "completed"
-                          ? "default"
-                          : token.status === "processing"
-                          ? "secondary"
-                          : "outline"
-                      }
-                      className={
-                        token.status === "processing" ? "animate-pulse" : ""
-                      }
-                    >
-                      {token.status === "waiting" && `Position: ${token.position}`}
-                      {token.status === "processing" && "Processing Now"}
-                      {token.status === "completed" && "Completed"}
-                    </Badge>
-                  </div>
-                  <Progress
-                    value={
-                      token.status === "completed"
-                        ? 100
-                        : token.status === "processing"
-                        ? 75
-                        : Math.max(10, 100 - token.position * 5)
-                    }
-                    className="h-2"
-                  />
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      <Clock className="w-3 h-3" />
-                      {token.status === "waiting" && `~${token.waitTime} mins`}
-                      {token.status === "processing" && "In Progress"}
-                      {token.status === "completed" && "Done"}
-                    </span>
-                  </div>
-                </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="demo-party-size"
+                  className="text-xs font-medium block mb-1.5"
+                >
+                  Visitors
+                </label>
+                <select
+                  id="demo-party-size"
+                  value={partySize}
+                  onChange={(e) => setPartySize(Number(e.target.value))}
+                  className="w-full h-10 rounded-md border border-input bg-background/60 px-3 text-sm tabular-data"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? "Devotee" : "Devotees"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="demo-lane"
+                  className="text-xs font-medium block mb-1.5"
+                >
+                  Lane
+                </label>
+                <select
+                  id="demo-lane"
+                  value={lane}
+                  onChange={(e) =>
+                    setLane(e.target.value as "General" | "Senior Priority")
+                  }
+                  className="w-full h-10 rounded-md border border-input bg-background/60 px-3 text-sm"
+                >
+                  <option value="General">General</option>
+                  <option value="Senior Priority">Senior Priority</option>
+                </select>
               </div>
             </div>
-          ))}
+          </div>
+
+          <Button
+            disabled={!!myToken && tokenStage !== "served"}
+            type="submit"
+            size="lg"
+            className="w-full rounded-xl font-semibold cursor-pointer"
+          >
+            <Ticket className="w-4 h-4 mr-2" aria-hidden="true" />
+            {myToken && tokenStage !== "served"
+              ? "Pass active"
+              : myToken
+                ? "Issue New Demo Pass"
+                : "Issue Demo Pass"}
+          </Button>
+        </form>
+
+        {/* Apple Wallet Style Pass */}
+        <div className="lg:col-span-7">
+          <AnimatePresence mode="wait">
+            {myToken ? (
+              <motion.div
+                key={myToken.id}
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: -8 }}
+                transition={SPRING_GENTLE}
+                className="relative h-full liquid-glass-frosted rounded-3xl overflow-hidden flex flex-col justify-between"
+              >
+                {/* Top Pass Header */}
+                <div className="p-6 sm:p-7 space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <div className="text-[11px] font-semibold text-muted-foreground">
+                        SomPath Wallet Pass · {myToken.lane}
+                      </div>
+                      <div className="text-5xl font-bold text-primary tabular-data mt-1.5 tracking-tight">
+                        #{myToken.number}
+                      </div>
+                      <div className="text-sm font-medium mt-1">
+                        {myToken.label} · {myToken.partySize}{" "}
+                        {myToken.partySize === 1 ? "visitor" : "visitors"}
+                      </div>
+                    </div>
+
+                    <Badge
+                      className={cn(
+                        "px-3.5 py-1.5 text-xs font-semibold rounded-full",
+                        tokenStage === "served"
+                          ? "bg-success text-success-foreground"
+                          : tokenStage === "called"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-background/60 text-foreground border border-border",
+                      )}
+                    >
+                      {tokenStage === "waiting" && "Waiting in Queue"}
+                      {tokenStage === "called" && "Called · Demo turn"}
+                      {tokenStage === "served" && "Darshan Completed"}
+                    </Badge>
+                  </div>
+
+                  {/* Timeline */}
+                  <div
+                    className="grid grid-cols-3 gap-2.5 text-xs sm:text-sm"
+                    aria-label="Token progress timeline"
+                  >
+                    <div
+                      className={cn(
+                        "rounded-2xl p-3 border text-center font-semibold transition-colors",
+                        tokenStage === "waiting"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-success/15 text-success border-success/35",
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {tokenStage !== "waiting" && (
+                          <CheckCircle2
+                            className="w-4 h-4"
+                            aria-hidden="true"
+                          />
+                        )}
+                        Waiting
+                      </span>
+                    </div>
+
+                    <div
+                      className={cn(
+                        "rounded-2xl p-3 border text-center font-semibold transition-colors",
+                        tokenStage === "called"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : tokenStage === "served"
+                            ? "bg-success/15 text-success border-success/35"
+                            : "liquid-glass-clear text-muted-foreground",
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {tokenStage === "served" && (
+                          <CheckCircle2
+                            className="w-4 h-4"
+                            aria-hidden="true"
+                          />
+                        )}
+                        Called
+                      </span>
+                    </div>
+
+                    <div
+                      className={cn(
+                        "rounded-2xl p-3 border text-center font-semibold transition-colors",
+                        tokenStage === "served"
+                          ? "bg-success text-success-foreground border-success"
+                          : "liquid-glass-clear text-muted-foreground",
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {tokenStage === "served" && (
+                          <CheckCircle2
+                            className="w-4 h-4"
+                            aria-hidden="true"
+                          />
+                        )}
+                        Served
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Perforated Wallet Cutout Divider */}
+                <div className="relative flex items-center px-6">
+                  <div className="w-4 h-8 rounded-r-full bg-background/90 -ml-6 border-r border-y border-border/50" />
+                  <div className="flex-1 border-t-2 border-dashed border-border/80 mx-2" />
+                  <div className="w-4 h-8 rounded-l-full bg-background/90 -mr-6 border-l border-y border-border/50" />
+                </div>
+
+                {/* Bottom Tear-off Controls */}
+                <div className="p-5 sm:px-7 bg-background/25 flex flex-wrap items-center justify-between gap-3 text-xs tabular-data">
+                  <div className="text-muted-foreground">
+                    {tokenStage === "served"
+                      ? "Demo pass completed."
+                      : `Ahead: ${visitorsAhead} · Est. wait: ~${estimatedWaitMins} min`}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {tokenStage !== "served" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={advanceDemoQueue}
+                        className="rounded-xl text-xs cursor-pointer"
+                      >
+                        <FastForward
+                          className="w-3.5 h-3.5 mr-1.5"
+                          aria-hidden="true"
+                        />
+                        Step Next Stage
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setMyToken(null)}
+                      className="rounded-xl text-xs cursor-pointer"
+                    >
+                      <RotateCcw
+                        className="w-3.5 h-3.5 mr-1.5"
+                        aria-hidden="true"
+                      />
+                      Reset
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="empty-token"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={SPRING_SNAPPY}
+                className="h-full liquid-glass-frosted rounded-3xl border-2 border-dashed border-border p-8 flex flex-col items-center justify-center text-center space-y-3"
+              >
+                <div className="liquid-icon-tile" aria-hidden="true">
+                  <Ticket className="w-6 h-6 text-primary" />
+                </div>
+                <h4 className="text-lg font-bold">
+                  Your Wallet Pass appears here
+                </h4>
+                <p className="text-sm text-muted-foreground max-w-sm">
+                  Issue a demo pass to see your number, place in line and
+                  estimated wait here.
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      )}
+      </div>
     </div>
   );
 };

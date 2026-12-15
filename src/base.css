@@ -1,0 +1,448 @@
+html,
+body {
+  overflow-x: clip;
+}
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+.pilgrimage .mast,
+.approach {
+  width: var(--frame);
+  margin-inline: auto;
+}
+.pilgrimage .mast {
+  inset: 0 0 auto;
+  height: 94px;
+  color: var(--ivory);
+  border-bottom: 1px solid var(--light-line);
+}
+.mast .wordmark {
+  font: 900 2rem/1.2 "Arial Black", "Plus Jakarta Sans", sans-serif;
+  gap: 0.22em;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.mast .wordmark [aria-hidden] {
+  font: 1em/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  letter-spacing: normal;
+}
+.mast .brand-name {
+  background: linear-gradient(105deg, #ff7512, #e73320);
+  background-clip: text;
+  color: transparent;
+}
+.mast .liquid-glass-clear,
+.actions button:last-child:not(.bg-primary) {
+  background: var(--veil);
+  border-color: var(--light-line);
+  color: var(--ivory);
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+}
+.mast button {
+  font-size: 0.9rem;
+}
+.mast button.bg-primary {
+  background: var(--ivory);
+  color: var(--night);
+}
+.courtyard {
+  position: relative;
+  isolation: isolate;
+  background: var(--night);
+  color: var(--ivory);
+}
+.courtyard > img,
+.courtyard:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.courtyard:after {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(
+      180deg,
+      #070d1c55,
+      #08060910 18%,
+      #03050b8c 48%,
+      #04060ad9
+    ),
+    linear-gradient(100deg, #ed711d6b, #210f0b57 36%, #020711dc 88%);
+}
+.approach {
+  min-height: clamp(710px, 100svh, 980px);
+  display: flex;
+  flex-direction: column;
+  padding: 108px 0 5svh;
+}
+.invitation {
+  position: relative;
+  isolation: isolate;
+  margin-block: auto;
+  padding: clamp(54px, 6vw, 90px) 0 3rem;
+  text-align: center;
+}
+.courtyard-wordmark {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -65%);
+  width: min(100vw, 1500px);
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+}
+.courtyard-wordmark text {
+  font: 900 250px Arial, sans-serif;
+  letter-spacing: -15px;
+}
+.pilgrimage-badge {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid #ff892e55;
+  background: #47210a5c;
+  backdrop-filter: blur(4px);
+  border-radius: 99px;
+  color: #ff9a46;
+  font:
+    700 clamp(0.72rem, 1.22vw, 0.95rem)/1.3 "DM Sans",
+    sans-serif;
+}
+.invitation h1 {
+  position: relative;
+  isolation: isolate;
+  margin-top: clamp(18px, 3vw, 45px);
+  font:
+    800 clamp(2rem, 6.45vw, 6rem)/1.02 "Plus Jakarta Sans",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.055em;
+  color: white;
+}
+.invitation h1 span {
+  background: linear-gradient(100deg, #ff801a, #ef4821 64%, #ea3028);
+  background-clip: text;
+  color: transparent;
+}
+.invitation p {
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  line-height: 1.55;
+  max-width: 52ch;
+  margin: var(--space-lg) auto var(--gap-columns);
+}
+.invitation .actions {
+  justify-content: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.actions button {
+  border-radius: 32px;
+  min-height: 52px;
+  font-size: 0.95rem;
+  padding-inline: var(--space-lg);
+}
+.actions button.bg-primary {
+  background: var(--sun);
+  color: var(--night);
+}
+.paths {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: var(--space-lg) 0;
+  background: var(--veil);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--light-line);
+  border-radius: 20px;
+}
+.path {
+  padding: var(--space-2xs) clamp(var(--space-md), 2.3vw, var(--space-xl));
+}
+.path + .path {
+  border-left: 1px solid var(--light-line);
+}
+.path .symbol svg {
+  width: 26px;
+  height: 26px;
+  color: var(--sun);
+  stroke-width: 1.6;
+}
+.path .text-sm {
+  font-size: 1.04rem;
+}
+.path .text-xs {
+  font-size: 0.875rem;
+  color: var(--ivory);
+  opacity: 0.88;
+  margin-top: 0.22rem;
+}
+.paths .path:hover .text-sm {
+  color: var(--sun);
+}
+.mast button:hover,
+.actions button:hover {
+  filter: brightness(1.16);
+}
+@media (max-width: 960px) {
+  .paths {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 0;
+  }
+  .path:nth-child(3) {
+    border: 0;
+  }
+}
+@media (max-width: 680px) {
+  .pilgrimage {
+    --frame: 90%;
+  }
+  .pilgrimage .mast {
+    height: 76px;
+  }
+  .mast .wordmark {
+    font-size: clamp(1rem, 5.6vw, 1.6rem);
+  }
+  .mast button:not([aria-label]) {
+    padding-inline: var(--space-xs);
+    font-size: 0.8rem;
+  }
+  .mast button:not([aria-label]) svg {
+    display: none;
+  }
+  .approach {
+    padding: 80px 0 20px;
+    min-height: 100svh;
+  }
+  .invitation {
+    padding: 36px 0 var(--gap-columns);
+  }
+  .courtyard-wordmark {
+    top: max(-16px, -3.6vw);
+  }
+  .invitation h1 {
+    font-size: clamp(1.65rem, 8.7vw, 3.8rem);
+    text-wrap: balance;
+  }
+  .pilgrimage-badge {
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .invitation p {
+    margin: 20px auto;
+  }
+  .actions button {
+    min-height: 46px;
+  }
+  .path {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    padding: 0 var(--space-sm);
+  }
+  .path .text-sm {
+    font-size: 0.9rem;
+  }
+  .path .text-xs {
+    font-size: 0.76rem;
+  }
+  .paths {
+    padding: var(--space-md) 0;
+  }
+  .courtyard > img {
+    object-position: 62% center;
+  }
+  .courtyard:after {
+    background:
+      linear-gradient(180deg, #0a091155, #06071099 42%, #060710cd),
+      linear-gradient(105deg, #ef760f4d, #04081a70 85%);
+  }
+}
+.pilgrimage .mast[data-scrolled="true"] {
+  background: var(--night);
+  padding: 0 var(--space-md);
+  height: 64px;
+  top: 10px;
+  border-radius: 36px;
+}
+.pilgrimage main > section:not(.courtyard) {
+  width: var(--frame);
+  max-width: 1330px;
+  padding: clamp(52px, 7vw, 104px) 0;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.pilgrimage main h2,
+.devotee section h2,
+.operations aside button:first-child > div:first-child {
+  font: 400 var(--text-section)/1.08 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.pilgrimage main h2 {
+  max-width: 23ch;
+}
+.section-title {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-flow: row-reverse wrap-reverse;
+  gap: var(--space-md);
+}
+.pilgrimage main section:not(.courtyard) p.text-xs,
+.devotee section p.text-xs {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.pilgrimage main section:not(.courtyard) .text-primary,
+.devotee section .text-primary,
+.operations main .text-primary {
+  color: hsl(var(--clay));
+}
+.pilgrimage .showcase-title > div:first-child {
+  max-width: none;
+}
+.pilgrimage .showcase-title [role="tablist"] {
+  width: fit-content;
+}
+.pilgrimage section[aria-labelledby="campus-3d-heading"] > div {
+  padding: 0;
+  background: none;
+  border: none;
+  backdrop-filter: none;
+}
+.pilgrimage footer {
+  padding: 36px 6%;
+  font-size: var(--text-sm);
+}
+.pilgrimage .account-access {
+  gap: clamp(var(--space-lg), 6vw, var(--space-3xl));
+}
+body :is(input:not([type="range"]), select, textarea) {
+  border-color: hsl(var(--field-edge));
+}
+body :is(input, select, textarea, button, a):focus-visible {
+  outline: 3px solid hsl(var(--clay));
+  outline-offset: 3px;
+}
+body :is(.courtyard, .mast) :focus-visible {
+  outline-color: var(--ivory);
+}
+.operations aside {
+  border-radius: 18px;
+}
+.operations aside button:first-child > div:first-child {
+  font-size: 1.7rem;
+}
+.operations aside nav button {
+  min-height: 66px;
+}
+.operations .campus-stats {
+  background: hsl(var(--card));
+  border-block: 1px solid hsl(var(--border));
+}
+.operations .campus-stats > div {
+  border-radius: 0;
+  border: none;
+  background: none;
+  backdrop-filter: none;
+  padding: clamp(var(--space-sm), 1.4vw, 20px);
+}
+.operations .campus-stats > div + div {
+  border-left: 1px solid hsl(var(--border));
+}
+.operations .campus-stats .text-3xl {
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-size: clamp(1.65rem, 2.5vw, 3rem);
+}
+.operations .place-filters {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.operations .place-filters button {
+  white-space: nowrap;
+  flex: auto;
+}
+.operations main .rounded-3xl,
+.devotee main .rounded-3xl {
+  border-radius: 16px;
+}
+.operations main footer,
+.devotee main footer {
+  background: none;
+  backdrop-filter: none;
+  border: 0;
+  border-top: 1px solid hsl(var(--border));
+}
+.devotee main .container {
+  max-width: 1300px;
+}
+.devotee .queue-intro h2 {
+  max-width: 22ch;
+}
+.devotee .queue-intro p {
+  max-width: 55ch;
+}
+.devotee #queue-management .tabular-data.grid {
+  background: hsl(var(--card));
+  border-block: 1px solid hsl(var(--border));
+}
+@media (min-width: 960px) {
+  .queue-intro {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    column-gap: 6%;
+    align-items: end;
+  }
+  .queue-intro > div {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 400px) {
+  .pilgrimage .mast[data-scrolled="true"] {
+    padding-inline: var(--space-xs);
+    width: 98%;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pilgrimage .mast .liquid-glass-clear,
+  .courtyard .actions .liquid-glass-clear,
+  .paths {
+    background: var(--night) !important;
+  }
+}
+
+.pilgrimage section .grid > * {
+  min-width: 0;
+}
+.pilgrimage section[aria-labelledby="campus-3d-heading"] .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1024px) {
+  .pilgrimage section[aria-labelledby="campus-3d-heading"] .grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+@media (max-width: 375px) {
+  .mast > div {
+    gap: var(--space-2xs);
+  }
+  .mast button:not([aria-label]) {
+    padding-inline: var(--space-xs);
+  }
+}

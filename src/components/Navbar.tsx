@@ -1,8 +1,19 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
-import { Menu, X, Shield } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Menu, X, Shield, LogOut, UserCheck, Users } from "lucide-react";
 import AdminDialog from "./AdminDialog";
 import ThemeToggle from "./ThemeToggle";
+import AuthForm from "./AuthForm";
+import { useSomPath } from "@/contexts/SomPathContext";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 interface NavbarProps {
@@ -10,132 +21,311 @@ interface NavbarProps {
   activeSection: string;
 }
 
+const USER_NAV_LINKS = [
+  { id: "queue-management", label: "Queue System" },
+  { id: "tech-stack", label: "Visitor Guide" },
+  { id: "temple-map", label: "Temple Map" },
+  { id: "traffic-management", label: "Traffic" },
+  { id: "special-assistance", label: "Assistance" },
+  { id: "contact", label: "Contact" },
+];
+
+const ADMIN_NAV_LINKS = [
+  { id: "admin-overview", label: "Place Crowd & Alerts" },
+  { id: "staff-map", label: "Zone map" },
+  { id: "emergency-alerts", label: "Safety Alerts" },
+  { id: "crowd-prediction", label: "CCTV Analyzer" },
+];
+
 const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
+  const {
+    portalMode,
+    setPortalMode,
+    enterAdminPortal,
+    enterUserPortal,
+    user,
+    authModalOpen,
+    setAuthModalOpen,
+    signOut,
+  } = useSomPath();
+
   const [isOpen, setIsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const activeButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const navLinks = [
-    { id: "home", label: "Home" },
-    { id: "problems", label: "Challenges" },
-    { id: "crowd-prediction", label: "AI Prediction" },
-    { id: "queue-management", label: "Queue System" },
-    { id: "iot-sensors", label: "IoT Sensors" },
-    { id: "emergency-alerts", label: "Safety Alerts" },
-    { id: "traffic-management", label: "Traffic" },
-    { id: "tech-stack", label: "AI Technology" },
-    { id: "temple-map", label: "Temple Map" },
-    { id: "special-assistance", label: "Assistance" },
-    { id: "mobile-app", label: "Mobile App" }, 
-    { id: "contact", label: "Contact" },
-  ];
+  const navLinks = portalMode === "admin" ? ADMIN_NAV_LINKS : USER_NAV_LINKS;
+
+  useEffect(() => {
+    activeButtonRef.current?.scrollIntoView({
+      behavior: "smooth",
+      inline: "nearest",
+      block: "nearest",
+    });
+  }, [activeSection, portalMode]);
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 h-16 border-b border-white/10 bg-background/75 backdrop-blur-2xl">
-      <div className="h-full w-full px-4">
-        <div className="flex h-full items-center gap-4">
-          <button
-            onClick={() => onSectionChange("home")}
-            className="flex shrink-0 items-center gap-2.5 px-2 group"
-            aria-label="Go to home"
+    <nav
+      aria-label="Primary navigation"
+      className="fixed top-0 left-0 right-0 z-50 px-3 sm:px-4 pt-2.5"
+    >
+      <div className="max-w-[1380px] mx-auto h-14 rounded-full liquid-glass-clear px-3 sm:px-4">
+        <div className="flex h-full items-center gap-3">
+          {/* Brand */}
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={() => setPortalMode("landing")}
+            className="flex shrink-0 items-center gap-2 px-2.5 h-9 rounded-full cursor-pointer hover:bg-background/40 transition-colors"
+            aria-label="SomPath Landing Page"
           >
-            <span className="text-3xl sm:text-4xl transition-transform group-hover:scale-110">
-              🛕
-            </span>
-            <span className="bg-gradient-warm bg-clip-text text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-transparent">
+            <span className="text-base font-bold tracking-tight text-foreground">
               SomPath
             </span>
-          </button>
+          </motion.button>
 
-          {/* Desktop Navigation */}
-          <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
-            <div className="relative min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pr-1">
-                {navLinks.map((link) => (
-                  <button
-                    key={link.id}
-                    onClick={() => onSectionChange(link.id)}
-                    className={cn(
-                      "h-10 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold tracking-[0.01em] transition-all duration-200",
-                      activeSection === link.id
-                        ? "bg-primary text-white shadow-[0_6px_20px_rgba(255,107,0,0.35)]"
-                        : "text-white/65 hover:bg-white/[0.06] hover:text-white",
-                    )}
-                  >
-                    {link.label}
-                  </button>
-                ))}
+          {/* Desktop Navigation with Gliding Motion Pill */}
+          <div className="hidden min-w-0 flex-1 items-center gap-2.5 lg:flex">
+            <div className="relative min-w-0 flex-1 rounded-full bg-background/40 border border-border/60 p-1">
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide">
+                {navLinks.map((link) => {
+                  const isActive = activeSection === link.id;
+                  return (
+                    <button
+                      key={link.id}
+                      type="button"
+                      ref={isActive ? activeButtonRef : null}
+                      onClick={() => onSectionChange(link.id)}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "relative h-8 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-colors cursor-pointer",
+                        isActive
+                          ? "text-primary-foreground font-semibold"
+                          : "text-foreground/75 hover:text-foreground",
+                      )}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId={`navbar-pill-${portalMode}`}
+                          transition={SPRING_SNAPPY}
+                          className="absolute inset-0 rounded-full bg-primary shadow-sm"
+                        />
+                      )}
+                      <span className="relative z-10">{link.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setAdminOpen(true)}
-              className="h-11 shrink-0 rounded-full border-primary/60 px-6 text-primary transition-all hover:bg-primary hover:text-white"
-            >
-              <Shield className="mr-2 h-4 w-4" />
-              Admin
-            </Button>
+            {portalMode === "admin" ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setAdminOpen(true)}
+                  className="h-9 rounded-full px-4 text-xs font-semibold cursor-pointer"
+                >
+                  <Shield className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Quick overview
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => enterUserPortal("queue-management")}
+                  className="h-9 rounded-full px-4 text-xs font-medium bg-background/50 cursor-pointer"
+                >
+                  <Users className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  User View
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 shrink-0">
+                {!user || user.authMethod === "guest" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setAuthModalOpen(true)}
+                    className="h-9 rounded-full px-4 text-xs font-semibold cursor-pointer"
+                  >
+                    <UserCheck className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    Sign In
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={signOut}
+                    aria-label="Sign out"
+                    className="h-9 rounded-full px-3.5 text-xs font-medium bg-background/50 cursor-pointer"
+                  >
+                    <LogOut className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    {user.name.split(" ")[0]}
+                  </Button>
+                )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => enterAdminPortal("admin-overview")}
+                  className="h-9 rounded-full px-4 text-xs font-medium bg-background/50 cursor-pointer"
+                >
+                  <Shield className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Admin
+                </Button>
+              </div>
+            )}
+
             <div className="shrink-0">
               <ThemeToggle />
             </div>
           </div>
 
-          {/* Mobile Menu Button */}
-          <div className="ml-auto flex items-center gap-2 lg:hidden">
+          {/* Mobile Controls */}
+          <div className="ml-auto flex items-center gap-1.5 lg:hidden">
             <ThemeToggle />
             <button
+              type="button"
               onClick={() => setIsOpen(!isOpen)}
-              className="p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
+              aria-expanded={isOpen}
+              aria-label={isOpen ? "Close menu" : "Open menu"}
+              className="p-2 rounded-full bg-background/60 border border-border hover:bg-background transition-colors cursor-pointer"
             >
               {isOpen ? (
-                <X className="h-6 w-6 text-primary" />
+                <X className="h-5 w-5" aria-hidden="true" />
               ) : (
-                <Menu className="h-6 w-6 text-white" />
+                <Menu className="h-5 w-5" aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
 
-        {/* Mobile Navigation */}
-        {isOpen && (
-          <div className="absolute left-4 right-4 top-20 rounded-[1.75rem] border border-white/10 bg-background/95 p-6 shadow-2xl backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-300 lg:hidden">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {navLinks.map((link) => (
-                <button
-                  key={link.id}
-                  onClick={() => {
-                    onSectionChange(link.id);
-                    setIsOpen(false);
-                  }}
-                  className={cn(
-                    "rounded-xl px-4 py-3 text-left text-xs font-semibold transition-all",
-                    activeSection === link.id
-                      ? "bg-primary/20 text-primary border border-primary/30"
-                      : "text-white/70 hover:bg-white/5 hover:text-white",
-                  )}
-                >
-                  {link.label}
-                </button>
-              ))}
-            </div>
-            <div className="h-[1px] bg-white/10 my-4" />
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => {
-                setAdminOpen(true);
-                setIsOpen(false);
-              }}
-              className="w-full border-primary text-primary hover:bg-primary hover:text-white rounded-2xl"
+        {/* Animated Mobile Drawer */}
+        <AnimatePresence>
+          {isOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.98 }}
+              transition={SPRING_SNAPPY}
+              className="mt-3 rounded-2xl liquid-glass-dense p-4 shadow-2xl lg:hidden max-h-[78dvh] overflow-y-auto origin-top"
             >
-              <Shield className="w-4 h-4 mr-2" />
-              Admin Dashboard
-            </Button>
-          </div>
-        )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {navLinks.map((link) => {
+                  const isActive = activeSection === link.id;
+                  return (
+                    <button
+                      key={link.id}
+                      type="button"
+                      onClick={() => {
+                        onSectionChange(link.id);
+                        setIsOpen(false);
+                      }}
+                      className={cn(
+                        "rounded-xl px-4 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer",
+                        isActive
+                          ? "bg-primary text-primary-foreground font-semibold"
+                          : "text-foreground/80 hover:bg-muted",
+                      )}
+                    >
+                      {link.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="h-px bg-border my-3" />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {portalMode === "admin" ? (
+                  <>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setAdminOpen(true);
+                        setIsOpen(false);
+                      }}
+                      className="rounded-xl w-full font-semibold"
+                    >
+                      <Shield className="w-4 h-4 mr-2" aria-hidden="true" />
+                      Command Modal
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        enterUserPortal("queue-management");
+                        setIsOpen(false);
+                      }}
+                      className="rounded-xl w-full"
+                    >
+                      <Users className="w-4 h-4 mr-2" aria-hidden="true" />
+                      Switch to User View
+                    </Button>
+                    <Button variant="ghost" onClick={signOut}>Sign out</Button>
+                  </>
+                ) : (
+                  <>
+                    {!user || user.authMethod === "guest" ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setAuthModalOpen(true);
+                          setIsOpen(false);
+                        }}
+                        className="rounded-xl w-full font-semibold"
+                      >
+                        <UserCheck className="w-4 h-4 mr-2" aria-hidden="true" />
+                        Sign In / Sign Up
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          signOut();
+                          setIsOpen(false);
+                        }}
+                        className="rounded-xl w-full"
+                      >
+                        <LogOut className="w-4 h-4 mr-2" aria-hidden="true" />
+                        Sign Out ({user.name.split(" ")[0]})
+                      </Button>
+                    )}
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        enterAdminPortal("admin-overview");
+                        setIsOpen(false);
+                      }}
+                      className="rounded-xl w-full"
+                    >
+                      <Shield className="w-4 h-4 mr-2" aria-hidden="true" />
+                      Admin Portal
+                    </Button>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
+
       <AdminDialog open={adminOpen} onOpenChange={setAdminOpen} />
+
+      <Dialog open={authModalOpen} onOpenChange={setAuthModalOpen}>
+        <DialogContent className="max-w-md p-0 bg-transparent border-none shadow-none">
+          <DialogHeader className="sr-only">
+            <DialogTitle>SomPath Account Sign In</DialogTitle>
+            <DialogDescription>Sign in or sign up with Phone OTP or Email</DialogDescription>
+          </DialogHeader>
+          <AuthForm onAuthenticated={() => setAuthModalOpen(false)} />
+        </DialogContent>
+      </Dialog>
     </nav>
   );
 };
