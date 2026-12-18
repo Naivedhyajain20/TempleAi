@@ -1,7 +1,5 @@
 import { clearPreview, previewRequest, shouldPreview } from "./previewLogin";
 
-const previewFallback = (path: string) => path === "otp" || path === "admin";
-
 export async function api<T = void>(
   path: string,
   data: object = {},
@@ -17,12 +15,12 @@ export async function api<T = void>(
       signal: AbortSignal.timeout(10000),
     });
   } catch {
-    if (previewFallback(path)) return previewRequest(path, body) as T;
+    if (path === "otp") return previewRequest(path, body) as T;
     throw Error("SomPath server unavailable. Check your connection.");
   }
   if (!response.headers.get("content-type")?.includes("application/json")) {
     if (
-      previewFallback(path) &&
+      path === "otp" &&
       (response.ok || [404, 405, 501].includes(response.status))
     )
       return previewRequest(path, body) as T;
