@@ -1,3 +1,4 @@
+import { demoPhones } from "@/lib/demoPhones.mjs";
 import { useState, useId } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -395,6 +396,21 @@ const AuthForm: React.FC<AuthFormProps> = ({
                     className="bg-background/80 tabular-data"
                   />
                 </div>
+                <select
+                  aria-label="Demo visitor number"
+                  className="mt-2 w-full rounded-md border border-input bg-background/80 px-3 py-2 text-sm"
+                  value={demoPhones.has(countryCode + phoneDigits) ? countryCode + phoneDigits : ""}
+                  onChange={(event) => {
+                    setCountryCode("+91");
+                    setPhoneDigits(event.target.value.slice(3));
+                    setFormNotice(null);
+                  }}
+                >
+                  <option value="">{["Choose a demo number", "डेमो नंबर चुनें", "ડેમો નંબર પસંદ કરો"][language]}</option>
+                  {Array.from(demoPhones.keys(), (phone) => (
+                    <option key={phone} value={phone}>+91 {phone.slice(3)}</option>
+                  ))}
+                </select>
               </div>
 
               <Button

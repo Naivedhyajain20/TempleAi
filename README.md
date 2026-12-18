@@ -21,7 +21,21 @@ Open [SomPath](http://127.0.0.1:8080/) or the URL printed in the terminal. The s
 | Visitor email | Register with your own test address first | Choose a password of 6–128 characters |
 | [Staff](http://127.0.0.1:8080/admin) | `admin@sompath.test` | `SomPath@2026` |
 
-Each new code replaces the previous one and expires after two minutes or five incorrect guesses. Successful use consumes it. No SMS is sent. Anyone who enters a number can see its demo code and access that number’s demo history. Never use this for identity verification or real reservations.
+### Fixed visitor OTPs
+
+Select **+91**, enter all ten digits including any leading zero, then press **Send Login OTP** before entering the code.
+
+| Test number | Demo OTP |
+| --- | --- |
+| `1234567890` | `482731` |
+| `9407801328` | `615294` |
+| `0987654321` | `307856` |
+| `1122334455` | `924163` |
+| `0000000000` | `758402` |
+
+These five numbers always receive the same demo code. Other supported numbers receive a random code from the server. If a static preview has no API, only these five visitor logins work. Their preview passes stay in the current tab and cannot be scanned by staff. Use `npm run dev` for the shared queue and admin login.
+
+Each request expires after two minutes or five incorrect guesses. Successful use consumes it. No SMS is sent. Anyone who enters a number can see its demo code and access that number’s demo history. Never use this for identity verification or real reservations.
 
 The default staff login is shared for local testing. Set `SOMPATH_ADMIN_EMAIL` and `SOMPATH_ADMIN_PASSWORD` in the server environment to change it. Keep this demo on a trusted machine. The production preview also uses demo authentication.
 

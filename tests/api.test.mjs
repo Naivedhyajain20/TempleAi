@@ -1,3 +1,4 @@
+import { demoPhones } from "../src/lib/demoPhones.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
@@ -33,6 +34,20 @@ test("demo codes expire, rotate and cannot be replayed, staff controls shared qu
   const guest = client(),
     staff = client(),
     other = client();
+  assert.equal(demoPhones.size, 5);
+  assert.equal(new Set(demoPhones.values()).size, 5);
+  for (const [phone, token] of demoPhones) {
+    const visitor = client();
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await visitor("otp", { phone })).demoCode, token);
+    }
+    await visitor("verify", { phone, token: "999999" }, 400);
+    const profile = await visitor("verify", { phone, token });
+    assert.equal(profile.phone, phone);
+    assert.equal(profile.role, "devotee");
+    await visitor("verify", { phone, token }, 400);
+    await visitor("logout");
+  }
   const phone = "+919000000009";
   const issue = async () => (await guest("otp", { phone })).demoCode;
   const first = await issue(),

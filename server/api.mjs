@@ -1,3 +1,4 @@
+import { demoPhones } from "../src/lib/demoPhones.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
   randomBytes,
@@ -94,10 +95,12 @@ export function createApi(path = localPath(), now = Date.now) {
       requireThat(/^\+[1-9]\d{7,14}$/.test(phone), "Enter a valid number.");
       const old = one("SELECT * FROM codes WHERE phone=?", phone);
       if (route === "otp") {
-        let code;
-        do {
-          code = String(randomInt(100000, 1000000));
-        } while (code === old?.code);
+        let code = demoPhones.get(phone);
+        if (!code) {
+          do {
+            code = String(randomInt(100000, 1000000));
+          } while (code === old?.code);
+        }
         run("DELETE FROM codes WHERE expires<=?", time);
         run(
           "INSERT OR REPLACE INTO codes VALUES (?,?,?,5)",
