@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
+import {api} from "@/lib/api";
 import { SECTION_TRANSITION } from "@/lib/motion";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -81,19 +81,9 @@ const ContactSection = () => {
       setIsSubmitting(true);
       const formattedMessage = `[Topic: ${parsed.data.enquiryTopic}]\n${parsed.data.message}`;
 
-      const { error } = await supabase.from("contact_submissions").insert([
-        {
-          name: parsed.data.name,
-          email: parsed.data.email,
-          organization_type: parsed.data.organizationType,
-          message: formattedMessage,
-        },
-      ]);
-
-      if (error) throw error;
-
+      await api("contact",{...parsed.data,message:formattedMessage});
       toast.success("Enquiry submitted", {
-        description: "Your message has been saved via Supabase.",
+        description: "Your message has been saved to the staff inbox.",
       });
       setStep("sent");
     } catch (error) {
@@ -131,7 +121,7 @@ const ContactSection = () => {
               <Mail className="w-5 h-5" />
             </span>
             <Badge variant="outline" className="text-xs font-semibold">
-              Supabase Contact Form
+              Temple enquiries
             </Badge>
           </div>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
@@ -292,21 +282,21 @@ const ContactSection = () => {
                 className="space-y-4"
               >
                 <dl className="rounded-2xl border border-border bg-background/60 p-4 space-y-2.5 text-sm">
-                  <div className="flex justify-between gap-4">
+                  <div className="flex flex-col min-[420px]:flex-row min-[420px]:justify-between gap-0.5 min-[420px]:gap-4">
                     <dt className="text-muted-foreground">Name</dt>
-                    <dd className="font-semibold text-right">{formData.name}</dd>
+                    <dd className="font-semibold min-[420px]:text-right">{formData.name}</dd>
                   </div>
-                  <div className="flex justify-between gap-4">
+                  <div className="flex flex-col min-[420px]:flex-row min-[420px]:justify-between gap-0.5 min-[420px]:gap-4">
                     <dt className="text-muted-foreground">Email</dt>
-                    <dd className="font-semibold text-right">{formData.email}</dd>
+                    <dd className="font-semibold min-[420px]:text-right">{formData.email}</dd>
                   </div>
-                  <div className="flex justify-between gap-4">
+                  <div className="flex flex-col min-[420px]:flex-row min-[420px]:justify-between gap-0.5 min-[420px]:gap-4">
                     <dt className="text-muted-foreground">Organization</dt>
-                    <dd className="font-semibold text-right">{formData.organizationType}</dd>
+                    <dd className="font-semibold min-[420px]:text-right">{formData.organizationType}</dd>
                   </div>
-                  <div className="flex justify-between gap-4">
+                  <div className="flex flex-col min-[420px]:flex-row min-[420px]:justify-between gap-0.5 min-[420px]:gap-4">
                     <dt className="text-muted-foreground">Topic</dt>
-                    <dd className="font-semibold text-right">{formData.enquiryTopic}</dd>
+                    <dd className="font-semibold min-[420px]:text-right">{formData.enquiryTopic}</dd>
                   </div>
                   <div className="pt-2 border-t border-border">
                     <dt className="text-muted-foreground text-xs mb-1">Message</dt>
@@ -382,9 +372,10 @@ const ContactSection = () => {
             <div className="liquid-glass-dense rounded-2xl p-4 flex items-start gap-3.5">
               <MapPin className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <h4 className="font-semibold text-sm">Demo location</h4>
+                <h4 className="font-semibold text-sm">Showcase Campus</h4>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Somnath, Gujarat, India
+                  Shree Somnath, Gujarat — onboarding available for any temple
+                  or shrine campus
                 </p>
               </div>
             </div>

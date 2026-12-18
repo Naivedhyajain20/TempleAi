@@ -13,6 +13,7 @@ import AdminDialog from "./AdminDialog";
 import ThemeToggle from "./ThemeToggle";
 import AuthForm from "./AuthForm";
 import { useSomPath } from "@/contexts/SomPathContext";
+import { LANGUAGE_LABELS, SITE_COPY } from "@/lib/i18n";
 import { SPRING_SNAPPY } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -21,22 +22,6 @@ interface NavbarProps {
   activeSection: string;
 }
 
-const USER_NAV_LINKS = [
-  { id: "queue-management", label: "Queue System" },
-  { id: "tech-stack", label: "Visitor Guide" },
-  { id: "temple-map", label: "Temple Map" },
-  { id: "traffic-management", label: "Traffic" },
-  { id: "special-assistance", label: "Assistance" },
-  { id: "contact", label: "Contact" },
-];
-
-const ADMIN_NAV_LINKS = [
-  { id: "admin-overview", label: "Place Crowd & Alerts" },
-  { id: "staff-map", label: "Zone map" },
-  { id: "emergency-alerts", label: "Safety Alerts" },
-  { id: "crowd-prediction", label: "CCTV Analyzer" },
-];
-
 const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
   const {
     portalMode,
@@ -44,6 +29,8 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
     enterAdminPortal,
     enterUserPortal,
     user,
+    language,
+    setLanguage,
     authModalOpen,
     setAuthModalOpen,
     signOut,
@@ -52,8 +39,25 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const copy = SITE_COPY[language].nav;
 
-  const navLinks = portalMode === "admin" ? ADMIN_NAV_LINKS : USER_NAV_LINKS;
+  const userNavLinks = [
+    { id: "queue-management", label: copy.queue },
+    { id: "tech-stack", label: copy.guide },
+    { id: "temple-map", label: copy.map },
+    { id: "traffic-management", label: copy.traffic },
+    { id: "special-assistance", label: copy.assistance },
+    { id: "contact", label: copy.contact },
+  ];
+
+  const adminNavLinks = [
+    { id: "admin-overview", label: copy.adminOverview },
+    { id: "staff-map", label: copy.staffMap },
+    { id: "emergency-alerts", label: copy.safetyAlerts },
+    { id: "crowd-prediction", label: copy.analyzer },
+  ];
+
+  const navLinks = portalMode === "admin" ? adminNavLinks : userNavLinks;
 
   useEffect(() => {
     activeButtonRef.current?.scrollIntoView({
@@ -84,7 +88,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
           </motion.button>
 
           {/* Desktop Navigation with Gliding Motion Pill */}
-          <div className="hidden min-w-0 flex-1 items-center gap-2.5 lg:flex">
+          <div className="hidden min-w-0 flex-1 items-center gap-2.5 xl:flex">
             <div className="relative min-w-0 flex-1 rounded-full bg-background/40 border border-border/60 p-1">
               <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide">
                 {navLinks.map((link) => {
@@ -97,7 +101,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                       onClick={() => onSectionChange(link.id)}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "relative h-8 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-colors cursor-pointer",
+                        "relative h-8 shrink-0 whitespace-nowrap rounded-full px-2.5 xl:px-3.5 text-xs font-medium transition-colors cursor-pointer",
                         isActive
                           ? "text-primary-foreground font-semibold"
                           : "text-foreground/75 hover:text-foreground",
@@ -115,6 +119,30 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                   );
                 })}
               </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Language"
+              className="hidden xl:flex items-center rounded-full bg-background/50 border border-border/60 p-0.5 text-[11px] shrink-0"
+            >
+              {LANGUAGE_LABELS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setLanguage(item.id)}
+                  aria-pressed={language === item.id}
+                  title={item.name}
+                  className={cn(
+                    "px-2 py-1 rounded-full font-semibold transition-colors cursor-pointer",
+                    language === item.id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {item.code}
+                </button>
+              ))}
             </div>
 
             {portalMode === "admin" ? (
@@ -161,7 +189,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                     className="h-9 rounded-full px-3.5 text-xs font-medium bg-background/50 cursor-pointer"
                   >
                     <LogOut className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    {user.name.split(" ")[0]}
+                    <span className="truncate max-w-28">{user.name.split(" ")[0]}</span>
                   </Button>
                 )}
 
@@ -184,7 +212,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
           </div>
 
           {/* Mobile Controls */}
-          <div className="ml-auto flex items-center gap-1.5 lg:hidden">
+          <div className="ml-auto flex items-center gap-1.5 xl:hidden">
             <ThemeToggle />
             <button
               type="button"
@@ -210,7 +238,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.98 }}
               transition={SPRING_SNAPPY}
-              className="mt-3 rounded-2xl liquid-glass-dense p-4 shadow-2xl lg:hidden max-h-[78dvh] overflow-y-auto origin-top"
+              className="mt-3 rounded-2xl liquid-glass-dense p-4 shadow-2xl xl:hidden max-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] overscroll-contain overflow-y-auto origin-top"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {navLinks.map((link) => {
@@ -238,6 +266,29 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
 
               <div className="h-px bg-border my-3" />
 
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Language
+                </span>
+                <div className="inline-flex flex-wrap items-center rounded-xl bg-muted p-1 gap-1 text-xs">
+                  {LANGUAGE_LABELS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setLanguage(item.id)}
+                      className={cn(
+                        "px-2.5 min-h-10 rounded-lg font-semibold transition-colors",
+                        language === item.id
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {item.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {portalMode === "admin" ? (
                   <>
@@ -264,7 +315,17 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                       <Users className="w-4 h-4 mr-2" aria-hidden="true" />
                       Switch to User View
                     </Button>
-                    <Button variant="ghost" onClick={signOut}>Sign out</Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        signOut();
+                        setIsOpen(false);
+                      }}
+                      className="rounded-xl w-full sm:col-span-2"
+                    >
+                      Sign out
+                    </Button>
                   </>
                 ) : (
                   <>
@@ -291,7 +352,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                         className="rounded-xl w-full"
                       >
                         <LogOut className="w-4 h-4 mr-2" aria-hidden="true" />
-                        Sign Out ({user.name.split(" ")[0]})
+                        <span className="truncate">Sign Out ({user.name.split(" ")[0]})</span>
                       </Button>
                     )}
 
@@ -318,7 +379,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
       <AdminDialog open={adminOpen} onOpenChange={setAdminOpen} />
 
       <Dialog open={authModalOpen} onOpenChange={setAuthModalOpen}>
-        <DialogContent className="max-w-md p-0 bg-transparent border-none shadow-none">
+        <DialogContent className="max-w-md p-0 bg-transparent border-none shadow-none rounded-3xl">
           <DialogHeader className="sr-only">
             <DialogTitle>SomPath Account Sign In</DialogTitle>
             <DialogDescription>Sign in or sign up with Phone OTP or Email</DialogDescription>

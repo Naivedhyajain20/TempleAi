@@ -1,5 +1,5 @@
 import { useReadings } from "./twin/useReadings";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Dialog,
@@ -36,25 +36,10 @@ const AdminDialog = ({ open, onOpenChange }: AdminDialogProps) => {
   const {zones,readings}=useReadings();
   const { navigateToSection } = useSomPath();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
-  const [logs, setLogs] = useState<string[]>([
-    "[Initial] Operations Demo console ready (simulated feed)",
-  ]);
+  const logs = zones.map(zone =>
+      `[${zone.status}] ${zone.place} · ${zone.currentCount}/${zone.capacity} · ${zone.capturedAt ? "Snapshot" : "Sample"}`
+    );
 
-  useEffect(() => {
-    if (!open) return;
-    const interval = setInterval(() => {
-      const timestamp = new Date().toLocaleTimeString();
-      const events = [
-        "East Gate: Simulated throughput steady (42 visitors/min)",
-        "Main Sanctum: Queue lane 1 pacing normal",
-        "Patrol B-4: Demo checkpoint scan logged",
-      ];
-      setLogs((prev) =>
-        [`[${timestamp}] ${events[Math.floor(Math.random() * events.length)]}`, ...prev].slice(0, 8),
-      );
-    }, 4500);
-    return () => clearInterval(interval);
-  }, [open]);
 
   const navItems: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -182,7 +167,7 @@ const AdminDialog = ({ open, onOpenChange }: AdminDialogProps) => {
 
                     <div className="grid md:grid-cols-12 gap-4">
                       <div className="md:col-span-7 liquid-glass-dense rounded-2xl p-5 space-y-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-sm font-semibold">Zone estimates</h3>
                           <Button
                             type="button"
@@ -197,7 +182,7 @@ const AdminDialog = ({ open, onOpenChange }: AdminDialogProps) => {
                         <div className="space-y-3 text-xs tabular-data">
                           {zones.slice(0,4).map(item=>({label:item.place+(item.capturedAt ? " · Snapshot":" · Sample"), val:Math.round(item.currentCount/item.capacity*100),status:item.status})).map((z) => (
                             <div key={z.label} className="space-y-1">
-                              <div className="flex justify-between">
+                              <div className="flex flex-wrap justify-between gap-x-2">
                                 <span className="font-medium">{z.label}</span>
                                 <span className="text-muted-foreground">
                                   {z.val}% · {z.status}
@@ -277,14 +262,14 @@ const AdminDialog = ({ open, onOpenChange }: AdminDialogProps) => {
                       </Button>
                     </div>
                     <div className="space-y-2 text-xs">
-                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                      <div className="p-3.5 rounded-xl border border-border flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-semibold">Drill #D-101 · Gate 1 Approach Bottleneck</div>
                           <div className="text-muted-foreground">Assigned: Security Team A</div>
                         </div>
                         <Badge variant="outline">Drill Mode</Badge>
                       </div>
-                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                      <div className="p-3.5 rounded-xl border border-border flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-semibold">Drill #D-102 · Wheelchair First-Aid Escort</div>
                           <div className="text-muted-foreground">Assigned: Medical Unit 2</div>
@@ -299,23 +284,23 @@ const AdminDialog = ({ open, onOpenChange }: AdminDialogProps) => {
                   <div className="liquid-glass-dense rounded-2xl p-6 space-y-4 text-xs">
                     <h3 className="font-semibold text-base">Integration &amp; Data Source Status</h3>
                     <div className="space-y-2.5">
-                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                      <div className="p-3.5 rounded-xl border border-border flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <AlertTriangle className="w-4 h-4 text-warning" aria-hidden="true" />
-                          <span className="font-medium">Supabase Contact Submissions &amp; Auth</span>
+                          <AlertTriangle className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
+                          <span className="font-medium">Local enquiries &amp; sign-in</span>
                         </div>
                         <span className="text-warning font-semibold">Unverified</span>
                       </div>
-                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                      <div className="p-3.5 rounded-xl border border-border flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-success" aria-hidden="true" />
+                          <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
                           <span className="font-medium">In-Browser D-FINE Crowd Estimator</span>
                         </div>
                         <span className="text-success font-semibold">Client Runtime</span>
                       </div>
-                      <div className="p-3.5 rounded-xl border border-border flex items-center justify-between">
+                      <div className="p-3.5 rounded-xl border border-border flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <AlertTriangle className="w-4 h-4 text-warning" aria-hidden="true" />
+                          <AlertTriangle className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
                           <span className="font-medium">Continuous CCTV feed</span>
                         </div>
                         <span className="text-warning font-semibold">Not connected</span>

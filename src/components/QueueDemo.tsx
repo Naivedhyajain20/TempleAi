@@ -1,382 +1,338 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import {
-  Ticket,
-  Clock3,
-  Users,
-  CheckCircle2,
-  RotateCcw,
-  FastForward,
-} from "lucide-react";
-import { toast } from "sonner";
+import { motion } from "motion/react";
+import { QRCodeCanvas } from "qrcode.react";
+import { Bell, Download, Clock3, MapPin } from "lucide-react";
+import { Button } from "./ui/button";
 import { useSomPath } from "@/contexts/SomPathContext";
-import { SPRING_SNAPPY, SPRING_GENTLE } from "@/lib/motion";
-import { cn } from "@/lib/utils";
+import { useReadings } from "./twin/useReadings";
+import { timings, trustFAQ } from "./visitInfo";
+import { SPRING_GENTLE } from "@/lib/motion";
 
-import type { DemoToken } from "@/contexts/useVisitQueue";
+const copy = [
+  [
+    "Now serving",
+    "Waiting groups",
+    "Your turn",
+    "Join queue",
+    "Group name",
+    "Visitors",
+    "Lane",
+    "Sign in to join",
+    "Save pass",
+    "Cancel pass",
+    "Visit history",
+    "Welcome",
+    "Visit planner",
+    "No active pass",
+    "Ahead",
+    "Paused",
+    "Open map",
+    "Alerts",
+    "Demo pass only. Follow on-site instructions.",
+  ],
+  [
+    "अभी दर्शन",
+    "प्रतीक्षारत समूह",
+    "आपकी बारी",
+    "कतार में जुड़ें",
+    "समूह का नाम",
+    "यात्री",
+    "कतार",
+    "साइन इन करें",
+    "पास सहेजें",
+    "पास रद्द करें",
+    "पिछली यात्राएँ",
+    "स्वागत है",
+    "यात्रा योजना",
+    "कोई सक्रिय पास नहीं",
+    "आगे",
+    "रुकी हुई",
+    "नक्शा खोलें",
+    "सूचनाएँ",
+    "केवल डेमो पास। मंदिर के निर्देशों का पालन करें।",
+  ],
+  [
+    "હાલમાં",
+    "રાહ જોતા જૂથો",
+    "તમારો વારો",
+    "કતારમાં જોડાઓ",
+    "જૂથનું નામ",
+    "યાત્રીઓ",
+    "કતાર",
+    "સાઇન ઇન કરો",
+    "પાસ સાચવો",
+    "પાસ રદ કરો",
+    "અગાઉની મુલાકાતો",
+    "સ્વાગત છે",
+    "મુલાકાત યોજના",
+    "સક્રિય પાસ નથી",
+    "આગળ",
+    "વિરામ",
+    "નકશો ખોલો",
+    "સૂચનાઓ",
+    "ફક્ત ડેમો પાસ. સ્થળ પરની સૂચનાઓ અનુસરો.",
+  ],
+];
+function savePass(number: number) {
+  const qr = document.querySelector<HTMLCanvasElement>("#ticket-qr")!;
+  const canvas = document.createElement("canvas");
+  canvas.width = qr.width;
+  canvas.height = qr.height + 54;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "black";
+  ctx.font = "18px system-ui";
+  ctx.fillText("SomPath demo #" + number, 18, 32);
+  ctx.drawImage(qr, 0, 54);
+  const image = canvas.toDataURL();
+  const a = document.createElement("a");
+  a.href = image;
+  a.download = "SomPath-" + number + ".png";
+  a.click();
+  localStorage.setItem(
+    "sompath.offline",
+    JSON.stringify({ image, number, expires: Date.now() + 86400000 }),
+  );
+}
+export default function QueueDemo() {
+  const { queue, user, setAuthModalOpen, navigateToSection, language } =
+    useSomPath();
+  const [confirm, setConfirm] = useState(false);
+  const { data, summary: pass, busy, send } = queue;
+  const { readings } = useReadings();
+  const slots = new Map<number, number[]>();
+  for (const r of readings) {
+    const date = new Date(r.captured_at);
+    if (r.zone !== "main-gate" || Date.now() - date.getTime() > 30 * 86400000)
+      continue;
+    const hour = new Date(date.getTime() + 19800000).getUTCHours();
+    if (hour >= 6 && hour < 22)
+      slots.set(hour, [...(slots.get(hour) ?? []), r.people]);
+  }
+  const average = (a: number[]) => a.reduce((sum, n) => sum + n, 0) / a.length;
+  const choices = [...slots]
+    .filter(([, rows]) => rows.length >= 3)
+    .sort((a, b) => average(a[1]) - average(b[1]));
+  const t = copy[language];
+  const [hint, setHint] = useState("");
 
-const QueueDemo = () => {
-  const { queue } = useSomPath();
-  const { currentServing, myToken, setMyToken, tokenStage, advanceDemoQueue } =
-    queue;
-  const [partyLabel, setPartyLabel] = useState("");
-  const [partySize, setPartySize] = useState(2);
-  const [lane, setLane] = useState<"General" | "Senior Priority">("General");
-  const visitorsAhead = myToken
-    ? queue.ahead
-    : lane === "Senior Priority"
-      ? 3
-      : 6;
-  const estimatedWaitMins = myToken ? queue.waitMinutes : visitorsAhead * 2;
-
-  const issueDemoToken = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = partyLabel.trim() || "Pilgrim Party";
-    const offset = lane === "Senior Priority" ? 3 : 6;
-    const tokenNumber = currentServing + offset;
-
-    const nextToken: DemoToken = {
-      started: Date.now(),
-      id: `DEMO-${tokenNumber}`,
-      number: tokenNumber,
-      label: cleaned,
-      partySize,
-      lane,
-      issuedAtServing: currentServing,
-      targetServing: tokenNumber,
-    };
-
-    setMyToken(nextToken);
-    toast.success(`Demo Token #${nextToken.number} issued`, {
-      description: `Simulated pass for ${nextToken.label} (${nextToken.lane}).`,
-    });
-  };
-
+  if (!data)
+    return (
+      <p role="status">
+        {queue.error ? "Queue unavailable. Reconnecting…" : "Loading queue…"}
+      </p>
+    );
+  const latest = data.passes[0];
   return (
-    <div className="space-y-6">
-      {/* Compact Coherent Status Strip */}
-      <div className="liquid-glass-frosted rounded-3xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-data">
-        <div className="flex items-center gap-3.5 sm:border-r sm:border-border/60 sm:pr-4">
-          <div className="liquid-icon-tile" aria-hidden="true">
-            <Ticket className="w-5 h-5 text-primary" />
+    <div className="visit-grid">
+      <div className="visit-sheet">
+        <div className="flex justify-between gap-3 pb-5 border-b">
+          <div>
+            <p>{t[0]}</p>
+            <strong>{data.called ? "#" + data.called : "—"}</strong>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground font-medium">
-              Now serving
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-primary">
-              #{currentServing}
-            </div>
+            <p>{t[1]}</p>
+            <strong>{data.count}</strong>
           </div>
         </div>
-
-        <div className="flex items-center gap-3.5 sm:border-r sm:border-border/60 sm:pr-4">
-          <div className="liquid-icon-tile" aria-hidden="true">
-            <Clock3 className="w-5 h-5" />
+        {user && (
+          <h3 className="text-2xl font-semibold">
+            {t[11]}, {user.name}
+          </h3>
+        )}
+        {(data.notice || data.paused || pass?.stage === "called") && (
+          <div role="status" className="p-4 bg-primary/10 rounded-xl space-y-1">
+            <b className="flex gap-2">
+              <Bell size={18} />
+              {t[17]}
+            </b>
+            {data.paused && <p>{t[15]}</p>}
+            {data.notice && <p>{data.notice}</p>}
+            {pass?.stage === "called" && (
+              <p>
+                {t[2]} #{pass.number}
+              </p>
+            )}
           </div>
-          <div>
-            <div className="text-xs text-muted-foreground font-medium">
-              Estimated wait
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold">
-              {tokenStage === "served" ? "0m" : `~${estimatedWaitMins}m`}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3.5">
-          <div className="liquid-icon-tile" aria-hidden="true">
-            <Users className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground font-medium">
-              Groups ahead
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold">
-              {visitorsAhead}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Form + Apple Wallet Boarding Pass */}
-      <div className="grid lg:grid-cols-12 gap-6 items-stretch">
-        <form
-          onSubmit={issueDemoToken}
-          className="lg:col-span-5 liquid-glass-dense rounded-3xl p-5 sm:p-6 space-y-4 flex flex-col justify-between"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-bold">Issue a demo pass</h3>
-              <Badge variant="outline" className="text-[11px]">
-                Simulated Demo
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Use a nickname. Your demo pass stays in this browser for one day
-              or until reset. The line advances every two minutes.
-            </p>
-
-            <div>
-              <label
-                htmlFor="demo-party-label"
-                className="text-xs font-medium block mb-1.5"
-              >
-                Party label (optional)
-              </label>
-              <Input
-                id="demo-party-label"
-                placeholder="e.g., Family Group or Pilgrim"
-                value={partyLabel}
-                onChange={(e) => setPartyLabel(e.target.value)}
+        )}
+        {!pass && user?.role === "devotee" && (
+          <form
+            key={user.id}
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              setConfirm(false);
+              send("join", {
+                label: f.get("label"),
+                lane: f.get("lane"),
+                partySize: Number(f.get("partySize")),
+              });
+            }}
+          >
+            <label>
+              {t[4]}
+              <input
+                name="label"
+                required
                 maxLength={40}
-                className="bg-background/60"
+                defaultValue={user.name.slice(0, 40)}
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="demo-party-size"
-                  className="text-xs font-medium block mb-1.5"
-                >
-                  Visitors
-                </label>
-                <select
-                  id="demo-party-size"
-                  value={partySize}
-                  onChange={(e) => setPartySize(Number(e.target.value))}
-                  className="w-full h-10 rounded-md border border-input bg-background/60 px-3 text-sm tabular-data"
-                >
+            </label>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label>
+                {t[5]}
+                <select name="partySize">
                   {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <option key={n} value={n}>
-                      {n} {n === 1 ? "Devotee" : "Devotees"}
-                    </option>
+                    <option key={n}>{n}</option>
                   ))}
                 </select>
-              </div>
-              <div>
-                <label
-                  htmlFor="demo-lane"
-                  className="text-xs font-medium block mb-1.5"
-                >
-                  Lane
-                </label>
-                <select
-                  id="demo-lane"
-                  value={lane}
-                  onChange={(e) =>
-                    setLane(e.target.value as "General" | "Senior Priority")
-                  }
-                  className="w-full h-10 rounded-md border border-input bg-background/60 px-3 text-sm"
-                >
-                  <option value="General">General</option>
-                  <option value="Senior Priority">Senior Priority</option>
+              </label>
+              <label>
+                {t[6]}
+                <select name="lane">
+                  <option>General</option>
+                  <option>Senior Priority</option>
                 </select>
-              </div>
+              </label>
             </div>
-          </div>
-
-          <Button
-            disabled={!!myToken && tokenStage !== "served"}
-            type="submit"
-            size="lg"
-            className="w-full rounded-xl font-semibold cursor-pointer"
-          >
-            <Ticket className="w-4 h-4 mr-2" aria-hidden="true" />
-            {myToken && tokenStage !== "served"
-              ? "Pass active"
-              : myToken
-                ? "Issue New Demo Pass"
-                : "Issue Demo Pass"}
+            <Button className="w-full" disabled={busy || data.paused}>
+              {t[3]}
+            </Button>
+          </form>
+        )}
+        {!user && (
+          <Button className="w-full" onClick={() => setAuthModalOpen(true)}>
+            {t[7]}
           </Button>
-        </form>
-
-        {/* Apple Wallet Style Pass */}
-        <div className="lg:col-span-7">
-          <AnimatePresence mode="wait">
-            {myToken ? (
-              <motion.div
-                key={myToken.id}
-                initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: -8 }}
-                transition={SPRING_GENTLE}
-                className="relative h-full liquid-glass-frosted rounded-3xl overflow-hidden flex flex-col justify-between"
-              >
-                {/* Top Pass Header */}
-                <div className="p-6 sm:p-7 space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <div className="text-[11px] font-semibold text-muted-foreground">
-                        SomPath Wallet Pass · {myToken.lane}
-                      </div>
-                      <div className="text-5xl font-bold text-primary tabular-data mt-1.5 tracking-tight">
-                        #{myToken.number}
-                      </div>
-                      <div className="text-sm font-medium mt-1">
-                        {myToken.label} · {myToken.partySize}{" "}
-                        {myToken.partySize === 1 ? "visitor" : "visitors"}
-                      </div>
-                    </div>
-
-                    <Badge
-                      className={cn(
-                        "px-3.5 py-1.5 text-xs font-semibold rounded-full",
-                        tokenStage === "served"
-                          ? "bg-success text-success-foreground"
-                          : tokenStage === "called"
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-background/60 text-foreground border border-border",
-                      )}
-                    >
-                      {tokenStage === "waiting" && "Waiting in Queue"}
-                      {tokenStage === "called" && "Called · Demo turn"}
-                      {tokenStage === "served" && "Darshan Completed"}
-                    </Badge>
-                  </div>
-
-                  {/* Timeline */}
-                  <div
-                    className="grid grid-cols-3 gap-2.5 text-xs sm:text-sm"
-                    aria-label="Token progress timeline"
-                  >
-                    <div
-                      className={cn(
-                        "rounded-2xl p-3 border text-center font-semibold transition-colors",
-                        tokenStage === "waiting"
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-success/15 text-success border-success/35",
-                      )}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        {tokenStage !== "waiting" && (
-                          <CheckCircle2
-                            className="w-4 h-4"
-                            aria-hidden="true"
-                          />
-                        )}
-                        Waiting
-                      </span>
-                    </div>
-
-                    <div
-                      className={cn(
-                        "rounded-2xl p-3 border text-center font-semibold transition-colors",
-                        tokenStage === "called"
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : tokenStage === "served"
-                            ? "bg-success/15 text-success border-success/35"
-                            : "liquid-glass-clear text-muted-foreground",
-                      )}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        {tokenStage === "served" && (
-                          <CheckCircle2
-                            className="w-4 h-4"
-                            aria-hidden="true"
-                          />
-                        )}
-                        Called
-                      </span>
-                    </div>
-
-                    <div
-                      className={cn(
-                        "rounded-2xl p-3 border text-center font-semibold transition-colors",
-                        tokenStage === "served"
-                          ? "bg-success text-success-foreground border-success"
-                          : "liquid-glass-clear text-muted-foreground",
-                      )}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        {tokenStage === "served" && (
-                          <CheckCircle2
-                            className="w-4 h-4"
-                            aria-hidden="true"
-                          />
-                        )}
-                        Served
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Perforated Wallet Cutout Divider */}
-                <div className="relative flex items-center px-6">
-                  <div className="w-4 h-8 rounded-r-full bg-background/90 -ml-6 border-r border-y border-border/50" />
-                  <div className="flex-1 border-t-2 border-dashed border-border/80 mx-2" />
-                  <div className="w-4 h-8 rounded-l-full bg-background/90 -mr-6 border-l border-y border-border/50" />
-                </div>
-
-                {/* Bottom Tear-off Controls */}
-                <div className="p-5 sm:px-7 bg-background/25 flex flex-wrap items-center justify-between gap-3 text-xs tabular-data">
-                  <div className="text-muted-foreground">
-                    {tokenStage === "served"
-                      ? "Demo pass completed."
-                      : `Ahead: ${visitorsAhead} · Est. wait: ~${estimatedWaitMins} min`}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {tokenStage !== "served" && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={advanceDemoQueue}
-                        className="rounded-xl text-xs cursor-pointer"
-                      >
-                        <FastForward
-                          className="w-3.5 h-3.5 mr-1.5"
-                          aria-hidden="true"
-                        />
-                        Step Next Stage
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setMyToken(null)}
-                      className="rounded-xl text-xs cursor-pointer"
-                    >
-                      <RotateCcw
-                        className="w-3.5 h-3.5 mr-1.5"
-                        aria-hidden="true"
-                      />
-                      Reset
-                    </Button>
-                  </div>
-                </div>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty-token"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={SPRING_SNAPPY}
-                className="h-full liquid-glass-frosted rounded-3xl border-2 border-dashed border-border p-8 flex flex-col items-center justify-center text-center space-y-3"
-              >
-                <div className="liquid-icon-tile" aria-hidden="true">
-                  <Ticket className="w-6 h-6 text-primary" />
-                </div>
-                <h4 className="text-lg font-bold">
-                  Your Wallet Pass appears here
-                </h4>
-                <p className="text-sm text-muted-foreground max-w-sm">
-                  Issue a demo pass to see your number, place in line and
-                  estimated wait here.
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        )}
+        {user?.role === "admin" && (
+          <Button onClick={() => navigateToSection("admin-overview")}>
+            Manage queue
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground">{t[18]}</p>
+        {data.passes.length > 0 && (
+          <details>
+            <summary>{t[10]}</summary>
+            {data.passes.map((p) => (
+              <p className="py-2 border-b text-sm" key={p.number}>
+                #{p.number} · {new Date(p.created).toLocaleDateString()} ·{" "}
+                {p.stage}
+              </p>
+            ))}
+          </details>
+        )}
       </div>
+      {pass ? (
+        <motion.article
+          key={pass.number}
+          initial={{ y: 12 }}
+          animate={{ y: 0 }}
+          transition={SPRING_GENTLE}
+          className="visit-sheet pass text-center"
+        >
+          <div aria-live="polite">
+            <p>
+              {pass.stage === "called"
+                ? t[2]
+                : data.paused
+                  ? t[15]
+                  : t[14] +
+                    " • " +
+                    data.ahead +
+                    " · ~" +
+                    queue.waitMinutes +
+                    " min"}
+            </p>
+            <strong className="text-primary">#{pass.number}</strong>
+            <p>
+              {pass.label} · {pass.partySize} · {pass.lane}
+            </p>
+          </div>
+          <QRCodeCanvas
+            id="ticket-qr"
+            value={pass.qr}
+            size={240}
+            marginSize={4}
+            className="mx-auto max-w-full h-auto rounded-xl"
+          />
+          <div className="flex gap-2 justify-center flex-wrap">
+            <Button
+              onClick={() => {
+                savePass(pass.number);
+                setHint("Saved on this device for offline use.");
+              }}
+            >
+              <Download />
+              {t[8]}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                if (!confirm) return setConfirm(true);
+                send("cancel", { number: pass.number });
+                setConfirm(false);
+              }}
+            >
+              {confirm ? "Confirm cancellation" : t[9]}
+            </Button>
+            {confirm && (
+              <Button variant="ghost" onClick={() => setConfirm(false)}>
+                Keep pass
+              </Button>
+            )}
+          </div>
+          {hint && (
+            <p role="status" className="text-sm">
+              {hint}
+            </p>
+          )}
+        </motion.article>
+      ) : (
+        <article className="visit-sheet">
+          <Clock3 className="text-primary" />
+          <h3 className="text-2xl font-semibold">{t[12]}</h3>
+          {latest && (
+            <p role="status">
+              #{latest.number} · {latest.stage}
+            </p>
+          )}
+          <p>
+            {
+              [
+                timings,
+                "दर्शन सुबह 6 से रात 10 बजे तक। आरती सुबह 7, दोपहर 12 और शाम 7 बजे।",
+                "દર્શન સવારે 6 થી રાત્રે 10 સુધી. આરતી સવારે 7, બપોરે 12 અને સાંજે 7 વાગ્યે.",
+              ][language]
+            }
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {choices.length > 1
+              ? "Lower observed main-gate crowd around " +
+                choices[0][0] +
+                ":00 IST, based on reviewed snapshots over 30 days. Conditions can change."
+              : [
+                  "Visit suggestions need at least three gate snapshots in each of two different hours.",
+                  "सुझाव के लिए दो अलग घंटों में तीन-तीन तस्वीरें चाहिए।",
+                  "સૂચન માટે બે અલગ કલાકે ત્રણ-ત્રણ તસવીરો જરૂરી છે.",
+                ][language]}
+          </p>
+          <a className="underline block" href={trustFAQ}>
+            Somnath Trust FAQ
+          </a>
+          <Button
+            variant="outline"
+            onClick={() => navigateToSection("temple-map")}
+          >
+            <MapPin />
+            {t[16]}
+          </Button>
+        </article>
+      )}
     </div>
   );
-};
-
-export default QueueDemo;
+}

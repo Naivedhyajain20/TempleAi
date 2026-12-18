@@ -1,0 +1,138 @@
+render tier: 10 screenshots in /private/tmp/sompath.bHjdoS/.hallmark/shots (1280x800, 1440x900, 1920x1080 folds; 1440 and 375 full pages)
+src/components/sections/TechStackSection.tsx
+  FAIL 2a :45 purple-to-blue gradient (from-indigo-50 via-background to-blue-50 dark:from-indigo-950/20 dark:via-background dark:to-b… | fix: One anchor hue, solid ink
+  FAIL 2a :90 purple-to-blue gradient (from-indigo-500/10 to-blue-500/10) on <div class="max-w-5xl mx-auto p-8 rounded-2…">
+  FAIL 10a :63 transition-all on <div class="p-6 rounded-xl bg-card border b…"> | fix: Name the properties: transition-colors, transition-opacity or transition-transform
+  WARN 46a :102 metric "99.9%": verify the user supplied this number | fix: Confirm the metric or drop the slot
+  WARN 74 :90 default palette instead of theme tokens: 11 distinct palette classes (from-indigo-50 to-blue-50 from-indigo-950 to-blue… | fix: Extend the Tailwind theme with the Hallmark tokens and use those names
+  NOTE 19 :50 buzzword "Enterprise Grade" | fix: Say what the product does, in its own nouns
+  NOTE 19 :56 buzzword "cutting-edge"
+src/components/sections/HeroSection 2.tsx
+  FAIL 6a :7 hero sized in vh: min-h-screen on <section class="relative min-h-screen flex item…"> | fix: min-h-dvh or min-h-svh
+  REFLEX 2b :21 gradient text (from-white/70 via-white/15 to-transparent) on <h1 class="text-[16vw] font-black uppercas…"> | fix: Solid ink; weight or a display face. Guard: a single-hue ramp from two tokens with 40 and 41 passing
+  WARN 46a :77 metric "99.9%": verify the user supplied this number
+  WARN F1 :46 straight quote in prose x1 (first: es across Gujarat's sacred templ) | fix: Use typographic quotes: “ ” ’
+  NOTE 19 :45 buzzword "seamless"
+  NOTE 58 :44 hero paragraph runs 16 words | fix: One sentence, twelve words or fewer
+src/components/Navbar 2.tsx
+  FAIL 10a :54 transition-all on <button class="h-10 whitespace-nowrap rounded-…">
+  FAIL 10a :70 transition-all on <Button class="h-11 shrink-0 rounded-full bord…">
+  FAIL 10a :105 transition-all on <button class="rounded-xl px-4 py-3 text-left …">
+  FAIL 30a :41 emoji icon "🛕" in <span class="text-3xl sm:text-4xl transi…"> | fix: One icon library or custom SVG
+  FAIL 30a :42 emoji in <button> "🛕 SomPath" | fix: One icon library, a custom SVG, or the word alone
+  FAIL 48 :51 colour literal shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] in a class on <div class="relative min-w-0 flex-1 rounded…… | fix: Lift the value into the token block (@theme or :root) and use its utility name
+  FAIL 48 :54 colour literal shadow-[0_6px_20px_rgba(255,107,0,0.35)] in a class on <button class="h-10 whitespace-nowrap rounded-…">
+  WARN 29 :33 glass: backdrop-blur-2xl over bg-background/75 on <nav class="fixed top-0 left-0 right-0 z-50…"> | fix: Solid or grained surface; elevation by lightness, shadows with offset and blur
+  WARN F24 :102 a hairline border under a wide soft shadow (border with shadow-xl or shadow-2xl) | fix: Commit to one: a defined edge, or elevation by shadow
+src/components/sections/ProblemsSection 2.tsx
+  FAIL 10a :64 transition-all on <div class="group p-6 rounded-xl bg-card bo…">
+src/components/ui/accordion.tsx
+  FAIL 10a :22 transition-all on <AccordionPrimitive class="flex flex-1 items-center justif…">
+  FAIL 10a :41 transition-all on <AccordionPrimitive class="overflow-hidden text-sm transit…">
+src/components/ui/input-otp.tsx
+  FAIL 10a :32 transition-all on <div class="relative flex h-10 w-10 items-c…">
+src/components/ui/progress.tsx
+  FAIL 10a :15 transition-all on <ProgressPrimitive class="h-full w-full flex-1 bg-primary…">
+src/components/ui/sidebar.tsx
+  FAIL 10a :183 transition-[width] on <div class="relative h-svh w-[--sidebar-wid…">
+  FAIL 10a :193 transition-[left,right,width] on <div class="fixed inset-y-0 z-10 hidden h-s…">
+  FAIL 10a :249 transition-all on <button class="absolute inset-y-0 z-20 hidden …">
+  FAIL 10a :414 transition-[width,height,padding] on cva() class string
+src/components/ui/tabs.tsx
+  FAIL 10a :27 transition-all on <TabsPrimitive class="inline-flex items-center justif…">
+src/components/ui/toast.tsx
+  FAIL 10a :25 transition-all on cva() class string
+src/base.css
+  FAIL 24a :290 gap: clamp(var(--space-lg), 6vw,… on .pilgrimage .account-access where --space-3xl exists | fix: Use var(--space-3xl)
+  WARN 29 :43 glass panel: backdrop-filter blur over a translucent black on .mast .liquid-glass-clear, .actions… | fix: Solid or grained surface; elevation by lightness
+  WARN 29 :125 glass panel: backdrop-filter blur over a translucent black on .paths
+  WARN F6 :328 numeric selector .operations .campus-stats .text-3xl at display size without tabular figures | fix: Add font-variant-numeric: tabular-nums
+src/components/Footer 2.tsx
+  FAIL 30a :11 emoji icon "🛕" in <span class="text-2xl">
+  FAIL 30a :127 emoji icon "❤️" in <span class="text-red-500 animate-pulse">
+  FAIL 67 :127 "NAIVEDHYA JAIN" letter-spaced at 14px tracked 0.05em on <span class="font-semibold tracking-wider te…"> | fix: Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class
+  NOTE 19 :127 made with a heart: "Made with                              …"
+src/components/sections/MobileAppSection 2.tsx
+  FAIL 30a :15 text opens with an emoji: "🛕 SomPath"
+src/components/sections/CrowdPredictionSection 2.tsx
+  FAIL 33 :452 <canvas> without aria-hidden or aria-label | fix: Add aria-hidden or an aria-label
+  FAIL 48 :457 inline-style colour literal #54afff | fix: Lift the value into the token block
+  FAIL 63 :478 middle-dot meta string "mode · raw detections · retained boxes." | fix: Line breaks, columns or hairlines; one dot in a byline at most
+  REFLEX 28b :453 video without poster | fix: Add a poster frame; guard: below the fold and not the LCP
+src/components/sections/TempleMapSection 2.tsx
+  FAIL 63 :31 middle-dot meta string "Sample density · 🟢 Low · 🟠 Medium · 🔴 High"
+src/components/ui/command.tsx
+  FAIL 67 :118 letter-spaced at 12px tracked 0.1em on <span class="ml-auto text-xs tracking-widest…">
+src/components/ui/context-menu.tsx
+  FAIL 67 :158 letter-spaced at 12px tracked 0.1em on <span class="ml-auto text-xs tracking-widest…">
+src/components/ui/dropdown-menu.tsx
+  FAIL 67 :159 letter-spaced at 12px tracked 0.1em on <span class="ml-auto text-xs tracking-widest…">
+src/components/ui/menubar.tsx
+  FAIL 67 :186 letter-spaced at 12px tracked 0.1em on <span class="ml-auto text-xs tracking-widest…">
+src/pages/Index 2.tsx
+  FAIL 67 :99 "Active Node:" uppercase at 10px tracked 0.1em on <div class="bg-white/5 backdrop-blur-md bor…">
+  REFLEX 64 :99 font-mono on "Active Node:" at 10px (<div class="bg-white/5 backdrop-blur-md bor…">) | fix: Labels in the body face at a smaller size and normal case; font-mono only for code and figures
+  WARN 29 :99 glass: backdrop-blur-md over bg-white/5 on <div class="bg-white/5 backdrop-blur-md bor…">
+src/components/sections/HeroSection.tsx
+  REFLEX 2b :32 gradient text (from-white/70 via-white/15 to-transparent) on <h1 class="text-[16vw] font-black tracking…">
+  WARN 46a :88 metric "99.9%": verify the user supplied this number
+  NOTE 58 :55 hero paragraph runs 17 words
+src/components/sections/CrowdPredictionSection.tsx
+  REFLEX 28b :607 video without poster
+  WARN 74 :564 default palette instead of theme tokens: 17 distinct palette classes (bg-slate-950 text-slate-50 text-slate-300 bg-red-…
+  WARN F2 :646 three-period ellipsis in prose x1 | fix: Use a true ellipsis character (…)
+  WARN F24 :541 a hairline border under a wide soft shadow (border with shadow-xl or shadow-2xl)
+http://127.0.0.1:5198/
+  REFLEX 39b :1 [1440px] control height outside 44 to 52px: button.relative 113px, button.relative 114px, button.relative 114px | fix: Marketing controls stand 44 to 52px; app UI 32 to 40px with a 44px hit target
+  REFLEX 81 :1 [1440px] 1 empty picture: div.absolute 724x454, a gradient with nothing in it | fix: Put the picture in: the user's image, a library photograph (theme.mjs photos) or the product built at full fidelity; the wash is only a loading colour (imagery.md § 3)
+  WARN F19 :1 [1440px] 4 font weights in running use (400, 500, 600, 700) | fix: Three weights at most, display and body together, picked as extremes
+  NOTE 58 :1 [1440px] 129 words on one screen (from y=1300) | fix: One idea per screen: cut to about 80 words, make the section an object
+http://127.0.0.1:5198/admin
+  REFLEX 39b :1 [1440px] control height outside 44 to 52px: button.inline-flex 40px, button.inline-flex 36px, button.inline-flex 36px
+  REFLEX 44c :1 [1440px] hero ends at 0px of a 900px screen | fix: Fill the first screen with the visual or the headline, not with copy
+  REFLEX 78 :1 [1440px] section heads render at 36px | fix: h2 at --text-section (about 52px at 1440), item titles at --text-title (layout.md § 2)
+  WARN 77 :1 [1440px] 2 sections, hero and footer included | fix: A landing strip, not a page: six to nine sections, five on a thin prompt (layout.md § 3)
+  WARN F20 :1 [1440px] div.grid leaves one item alone on its last row (3 + 3 + 1) | fix: Change the count or the columns so the last row is not an orphan
+  NOTE 58 :1 [1440px] 179 words on one screen (from y=150)
+src/components/LandingPage.tsx
+  REFLEX 64 :699 font-mono on "Browser Estimate · Summ…" at 12px (<div class="absolute top-3 left-3 px-3 py-1…">)
+  WARN 54 :232 section labelled by <motion> with no heading element | fix: Promote it to <h2>; a label doing heading duty should be a heading
+  NOTE 19 :538 dash "—" in copy | fix: A comma, a colon, a full stop or parentheses; never a dash
+src/components/sections/EmergencyAlertsSection.tsx
+  REFLEX 64 :258 font-mono on "· Local Drill Scenario" at 12px (<div class="text-xs font-mono text-muted-fo…">)
+  WARN 74 :205 default palette instead of theme tokens: 15 distinct palette classes (bg-amber-500 text-amber-700 text-amber-300 border…
+src/components/sections/IoTSensorsSection.tsx
+  REFLEX 64 :289 font-mono on "· Simulated Device" at 12px (<div class="text-xs font-mono text-muted-fo…">)
+  WARN 74 :249 default palette instead of theme tokens: 10 distinct palette classes (text-slate-950 bg-amber-500 text-amber-700 text-a…
+src/index.css
+  WARN 29 :165 glass panel: backdrop-filter blur over a translucent white on .liquid-glass-clear, .liquid-glass-…
+  WARN 29 :177 glass panel: backdrop-filter blur over a translucent white on .liquid-icon-tile, .liquid-icon-til…
+  WARN 74 :63 default Tailwind palette #1e293b on --gradient-cool | fix: Mix the colour for this page in OKLCH; a stock swatch is the AI look
+src/components/Footer.tsx
+  WARN 49 :74 long clickable label "Place Crowd &amp; Time Alerts" without nowrap | fix: Shorten the label or set nowrap
+src/components/sections/ContactSection 2.tsx
+  WARN 49 :42 long clickable label "Draft a walkthrough request" without nowrap
+  WARN 70 :1 a script prints success ("Message received") with no request behind it | fix: No success state until the form posts somewhere; an empty data-endpoint and a handoff note
+src/pages/Index.tsx
+  WARN 49 :124 long clickable label "SomPath Operations Console" without nowrap
+src/components/AuthForm.tsx
+  WARN 70 :1 a script prints success ("Verification link sent to you…") with no request behind it
+  WARN F2 :315 three-period ellipsis in prose x2
+src/components/QueueDemo 2.tsx
+  WARN 70 :1 a script prints success ("Your place is reserved in thi…") with no request behind it
+src/components/sections/ContactSection.tsx
+  WARN 70 :1 a script prints success ("Enquiry received") with no request behind it
+src/components/sections/AdminOperationsSection.tsx
+  WARN 74 :459 default palette instead of theme tokens: 15 distinct palette classes (text-red-500 text-amber-500 text-slate-950 bg-amb…
+src/App.css
+  WARN F15 :1 2 container widths on one page (1330, 1300px) | fix: One container width, applied by the same two-element pattern in every section
+  WARN F16 :1 browser surfaces unthemed: ::selection | fix: Theme the parts you did not draw from the palette
+src/components/QueueDemo.tsx
+  NOTE 19 :153 dash "—" in copy
+src/components/sections/MobileAppSection.tsx
+  NOTE 19 :90 dash "—" in copy
+src/components/sections/ProblemsSection.tsx
+  NOTE 19 :155 dash "—" in copy
+sloplint: 36 FAIL, 13 REFLEX, 34 WARN, 12 NOTE across 98 file(s) and 2 URL(s).
+kept: links 16/16, fields 3/3, handlers 185/185, headings 14/14, figures 28/28; before 95 FAIL, 18 REFLEX, now 36 FAIL, 13 REFLEX
+compare: .hallmark/compare.html shows before and after side by side

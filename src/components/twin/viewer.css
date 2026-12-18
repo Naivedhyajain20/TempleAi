@@ -33,6 +33,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 .tw-head,
 .tw-head strong,
@@ -226,6 +227,10 @@ body .twin select {
   top: 12px;
   max-height: calc(100% - 84px);
 }
+.twin:has(.tw-head) .tw-details {
+  top: 62px;
+  max-height: calc(100% - 134px);
+}
 .tw-trend {
   display: flex;
   align-items: end;
@@ -262,22 +267,58 @@ body .twin select {
   .twin .tw-head h2 {
     font-size: 14px;
   }
-  .tw-details {
-    top: auto;
-    bottom: 64px;
-    max-height: 32%;
-    width: calc(100% - 24px);
-  }
   .tw-tools {
     width: max-content;
-    max-width: 96%;
+    max-width: calc(100% - 16px);
+    background: color-mix(in srgb, var(--tw-paper) 90%, transparent);
+    backdrop-filter: blur(10px);
+    scrollbar-width: none;
+  }
+  .tw-tools::-webkit-scrollbar {
+    display: none;
   }
   .tw-tools button {
     min-width: 34px;
-    padding: 4px;
+    min-height: 34px;
+    padding: 5px;
+    flex: none;
   }
   .tw-pins button {
     font-size: 11px;
+    min-height: 26px;
+    padding: 4px 7px;
+  }
+  .tw-key {
+    top: 8px;
+    bottom: auto;
+    right: 8px;
+    flex-wrap: wrap;
+    max-width: calc(100% - 140px);
+  }
+}
+@container (max-width:600px) {
+  .twin .tw-details {
+    position: static;
+    width: 100%;
+    max-height: 112px;
+    padding: 10px 14px;
+    border-radius: 0;
+    border-top: 1px solid var(--tw-rule);
+    box-shadow: none;
+    flex: none;
+  }
+  .tw-details header {
+    font-size: 14px;
+  }
+  .tw-details button {
+    min-height: 28px;
+    padding: 4px;
+  }
+  .tw-details small,
+  .tw-details p {
+    margin: 4px 0;
+    font-size: 12px;
+    line-height: 1.4;
   }
 }
 @container (max-width:485px) {
@@ -289,20 +330,90 @@ body .twin select {
     margin-left: auto;
   }
   .tw-tools {
-    left: 6px;
-    right: 6px;
-    transform: none;
-    width: auto;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 16px);
+    padding: 3px;
   }
   .tw-tools button {
     min-width: 30px;
-    flex: 1;
+    min-height: 30px;
+    padding: 4px;
   }
   .tw-tools svg {
-    width: 16px;
+    width: 15px;
+    height: 15px;
   }
   .tw-state {
-    font-size: 11px;
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+}
+@container (max-width: 420px) {
+  .tw-tools {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: calc(100% - 16px);
+    bottom: 6px;
+  }
+  .tw-tools button {
+    min-height: 36px;
+  }
+  .tw-stage .tw-panel {
+    max-height: calc(100% - 132px);
+    top: 40px;
+    left: 58px;
+    width: min(260px, calc(100% - 66px));
+    padding: 10px;
+  }
+  .tw-key {
+    top: 6px;
+    right: 6px;
+    bottom: auto;
+    padding: 5px 7px;
+    gap: 6px;
+    font-size: 10px;
+  }
+  .tw-head button, .tw-head select {
+    padding-inline: 6px;
+  }
+  .tw-rail {
+    max-height: calc(100% - 132px);
+    overflow-y: auto;
+    top: 40px;
+    left: 6px;
+  }
+  .tw-state {
+    top: 6px;
+    left: 6px;
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+}
+.tw-full {
+  min-height: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+@media (max-height: 480px) {
+  .tw-full .tw-head {
+    padding-block: 3px;
+  }
+  .tw-full .tw-head :is(h2,strong) {
+    display: none;
+  }
+  .tw-full .tw-rail {
+    top: 8px;
+    max-height: calc(100% - 76px);
+    overflow-y: auto;
+  }
+  .tw-full .tw-state {
+    display: none;
+  }
+  .tw-full .tw-panel {
+    top: 8px;
+    bottom: auto;
+    max-height: calc(100% - 76px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -317,3 +428,25 @@ body:has(.tw-full) .pilgrimage .mast { visibility:hidden; }
 .devotee:has(#temple-map) footer button { min-height:32px; }
 .tw-stage .tw-key { z-index: 1; }
 .tw-stage .tw-pins button:hover { box-shadow: 0 0 0 2px var(--tw-ink); }
+
+/* Keep the canvas within its stage while WebGL catches up with a resize. */
+.tw-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+@container (max-width: 750px) {
+  .tw-stage:has(.tw-key) .tw-state {
+    max-width: calc(100% - 24px);
+  }
+  .tw-stage .tw-key {
+    top: 50px;
+    right: 6px;
+    max-width: calc(100% - 82px);
+    justify-content: flex-end;
+  }
+}
+@container (max-width: 420px) {
+  .tw-stage .tw-key {
+    top: 38px;
+  }
+}

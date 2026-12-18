@@ -141,7 +141,7 @@ const SpecialAssistanceSection = () => {
                     key={item.id}
                     whileTap={{ scale: 0.99 }}
                     className={cn(
-                      "flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition-colors",
+                      "flex items-start gap-3 sm:gap-3.5 p-3.5 sm:p-4 rounded-2xl border cursor-pointer transition-colors",
                       checked
                         ? "bg-primary/10 border-primary/40"
                         : "bg-background/60 border-border hover:border-primary/35",

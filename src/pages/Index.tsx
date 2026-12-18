@@ -1,3 +1,4 @@
+import { LANGUAGE_LABELS, SITE_COPY } from "@/lib/i18n";
 import AuthForm from "@/components/AuthForm";
 import { lazy, Suspense } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -59,43 +60,44 @@ import { Button } from "@/components/ui/button";
 
 const ADMIN_SIDEBAR_ITEMS: {
   id: SectionId;
-  label: string;
-  sub: string;
+  label: keyof typeof SITE_COPY[0]["nav"];
+  sub: string[];
   icon: typeof MapPin;
 }[] = [
   {
     id: "admin-overview",
-    label: "Place Crowd & Alerts",
-    sub: "Main Gate, Washrooms & Hourly",
+    label: "adminOverview",
+    sub: ["Main Gate, Washrooms & Hourly", "मुख्य द्वार, शौचालय और घंटेवार आँकड़े", "મુખ્ય દ્વાર, શૌચાલય અને કલાકવાર આંકડા"],
     icon: MapPin,
   },
   {
     id: "staff-map",
-    label: "Zone map",
-    sub: "2D and 3D crowd levels",
+    label: "staffMap",
+    sub: ["2D and 3D crowd levels", "2D और 3D में भीड़ देखें", "2D અને 3D માં ભીડ જુઓ"],
     icon: MapPin,
   },
   {
     id: "emergency-alerts",
-    label: "Safety Alerts",
-    sub: "Drill Inbox & Team Dispatch",
+    label: "safetyAlerts",
+    sub: ["Drill Inbox & Team Dispatch", "अभ्यास संदेश और टीम की तैनाती", "અભ્યાસ સંદેશા અને ટીમની ફાળવણી"],
     icon: ShieldAlert,
   },
   {
     id: "crowd-prediction",
-    label: "CCTV Analyzer",
-    sub: "Estimate crowds from a snapshot",
+    label: "analyzer",
+    sub: ["Estimate crowds from a snapshot", "तस्वीर से भीड़ का अनुमान", "તસવીર પરથી ભીડનો અંદાજ"],
     icon: ScanLine,
   },
 ];
 
 const Index = () => {
   const {
+    language, setLanguage,
     portalMode,
     setPortalMode,
     activeSection,
     navigateToSection,
-    openStaffDemo,
+
     enterUserPortal,
     activeQueueSummary,
     user,
@@ -115,15 +117,6 @@ const Index = () => {
             ← SomPath home
           </button>
           <AuthForm staff />
-          {import.meta.env.DEV && (
-            <Button
-              variant="outline"
-              className="w-full min-h-12"
-              onClick={openStaffDemo}
-            >
-              Open local staff demo
-            </Button>
-          )}
         </div>
       </main>
     );
@@ -177,9 +170,9 @@ const Index = () => {
           <div className="absolute inset-0 sompath-ambient-tint" />
         </div>
 
-        <div className="relative z-10 flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto p-3 sm:p-5 gap-4">
+        <div className="relative z-10 flex-1 flex flex-col xl:flex-row max-w-[1600px] w-full mx-auto p-3 sm:p-5 gap-4">
           {/* Desktop Persistent Glass Sidebar */}
-          <aside className="hidden lg:flex lg:w-72 shrink-0 flex-col justify-between liquid-glass-frosted rounded-3xl p-5 h-[calc(100dvh-2.5rem)] sticky top-5 overflow-y-auto">
+          <aside className="hidden xl:flex xl:w-72 shrink-0 flex-col justify-between liquid-glass-frosted rounded-3xl p-5 h-[calc(100dvh-2.5rem)] sticky top-5 overflow-y-auto">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <button
@@ -191,11 +184,19 @@ const Index = () => {
                     SomPath
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    Operations Console
+                    {["Operations Console", "संचालन कक्ष", "સંચાલન કક્ષ"][language]}
                   </div>
                 </button>
                 <ThemeToggle />
               </div>
+              <select aria-label="Language" value={language}
+                className="w-full min-h-11 rounded-xl border border-border bg-background px-3 text-sm"
+                onChange={event => {
+                  const choice = LANGUAGE_LABELS.find(item => item.id === Number(event.target.value));
+                  if (choice) setLanguage(choice.id);
+                }}>
+                {LANGUAGE_LABELS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
 
               <nav aria-label="Admin Operations" className="space-y-1.5">
                 {ADMIN_SIDEBAR_ITEMS.map((item) => {
@@ -228,17 +229,17 @@ const Index = () => {
                       />
                       <div className="relative z-10 min-w-0">
                         <div className="text-xs font-semibold">
-                          {item.label}
+                          {SITE_COPY[language].nav[item.label]}
                         </div>
                         <div
                           className={cn(
-                            "text-[11px] truncate mt-0.5",
+                            "text-xs leading-relaxed mt-0.5",
                             active
                               ? "text-primary-foreground/80"
                               : "text-muted-foreground",
                           )}
                         >
-                          {item.sub}
+                          {item.sub[language]}
                         </div>
                       </div>
                     </button>
@@ -284,7 +285,7 @@ const Index = () => {
           </aside>
 
           {/* Mobile Admin Top Bar */}
-          <div className="lg:hidden">
+          <div className="xl:hidden">
             <Navbar
               onSectionChange={(id) =>
                 navigateToSection(id, { forcePortal: "admin" })
@@ -295,7 +296,7 @@ const Index = () => {
           </div>
 
           {/* Main Admin Workspace Stage */}
-          <main className="flex-1 min-w-0 px-1 sm:px-4 lg:px-5 py-4 flex flex-col justify-between">
+          <main className="flex-1 min-w-0 px-1 sm:px-4 xl:px-5 py-4 flex flex-col justify-between">
             <div className="flex-1">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -358,7 +359,7 @@ const Index = () => {
               exit={{ opacity: 0, y: 20, scale: 0.94 }}
               transition={SPRING_SNAPPY}
               onClick={() => navigateToSection("queue-management")}
-              className="fixed bottom-5 right-5 z-40 liquid-glass-clear rounded-full px-4 py-2.5 flex items-center gap-3 shadow-2xl cursor-pointer hover:border-primary/60"
+              className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 sm:right-5 max-w-[calc(100%-1.5rem)] z-40 liquid-glass-clear rounded-full px-4 py-2.5 flex items-center gap-3 shadow-2xl cursor-pointer hover:border-primary/60"
             >
               <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
               <div className="text-left text-xs tabular-data">

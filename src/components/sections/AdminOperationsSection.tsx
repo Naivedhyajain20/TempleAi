@@ -1,3 +1,4 @@
+import StaffDesk from "../StaffDesk";
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -28,34 +29,16 @@ import { cn } from "@/lib/utils";
 import { useSomPath } from "@/contexts/SomPathContext";
 
 import { useReadings } from "../twin/useReadings";
-import { HOURLY_CROWD_DATA } from "../twin/observations";
-
-const TIME_ALERTS = [
-  {
-    time: "19:30",
-    place: "Garbhagriha & Main Gate",
-    message: "Crowd crossed 4,500 threshold during Sandhya Aarti (5,420 est.)",
-    level: "Critical" as const,
-  },
-  {
-    time: "18:00",
-    place: "East Entry & Washrooms",
-    message: "Evening surge detected (+18% above baseline) — stewards notified",
-    level: "Attention" as const,
-  },
-  {
-    time: "12:00",
-    place: "Prasad Hall & Main Gate",
-    message: "Bhog Aarti peak resolved after North Gate diversion",
-    level: "Resolved" as const,
-  },
-];
+import { threshold } from "../twin/observations";
 
 const AdminOperationsSection = () => {
   const { navigateToSection } = useSomPath();
   const [placeFilter, setPlaceFilter] = useState<"all" | "alerts">("all");
 
-  const { zones: PLACE_CROWD_DATA, readings, error } = useReadings();
+  const { zones: PLACE_CROWD_DATA, readings, error, history } = useReadings();
+  const ranked = [...history].sort((a, b) => b.visitors - a.visitors);
+  const peak = ranked[0];
+  const surges = ranked.filter(point => point.visitors >= threshold);
   const totalCrowd = PLACE_CROWD_DATA.filter(
     (z) =>
       z.id !== "parking-north" &&
@@ -87,11 +70,10 @@ const AdminOperationsSection = () => {
               </Badge>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-              Crowd estimates by place and time
+              Queue & crowd operations
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Each zone shows its latest confirmed snapshot or a marked sample.
-              The hourly trend and capacity limits are illustrative.
+              Call a group, verify a pass or review zone estimates. Sample counts refresh every 15 seconds. Reviewed snapshots keep their original counts.
             </p>
           </div>
 
@@ -121,6 +103,7 @@ const AdminOperationsSection = () => {
           </div>
         </div>
 
+        <StaffDesk />
         {error && (
           <p role="alert">Snapshot history unavailable. Showing sample data.</p>
         )}
@@ -146,7 +129,7 @@ const AdminOperationsSection = () => {
             </div>
           </details>
         )}
-        <div className="campus-stats grid grid-cols-2 xl:grid-cols-4 tabular-data">
+        <div className="campus-stats grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 tabular-data">
           <div className="liquid-glass-dense rounded-2xl p-5 space-y-1">
             <div className="text-xs text-muted-foreground">
               {readings.length ? "Snapshot counts" : "Sample counts"}
@@ -187,9 +170,9 @@ const AdminOperationsSection = () => {
 
           <div className="liquid-glass-dense rounded-2xl p-5 space-y-1">
             <div className="text-xs text-muted-foreground">Sample peak</div>
-            <div className="text-3xl font-bold text-primary">19:30</div>
+            <div className="text-3xl font-bold text-primary">{peak.time}</div>
             <div className="text-xs text-muted-foreground">
-              Sandhya Aarti (5,420 est.)
+              {peak.visitors.toLocaleString()} simulated visitors
             </div>
           </div>
         </div>
@@ -201,21 +184,21 @@ const AdminOperationsSection = () => {
               <div>
                 <h3 className="font-bold text-base flex items-center gap-2">
                   <Clock3 className="w-4 h-4 text-primary" aria-hidden="true" />
-                  Crowd Numbers by Time of Day (with 4,500 Alert Line)
+                  Simulated visitors by time of day
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   Simulated hourly visitor count across the campus
                 </p>
               </div>
               <Badge variant="outline" className="text-xs tabular-data">
-                Threshold: 4,500
+                Threshold: {threshold.toLocaleString()}
               </Badge>
             </div>
 
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
-                  data={HOURLY_CROWD_DATA}
+                  data={history}
                   margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
                 >
                   <defs>
@@ -243,6 +226,7 @@ const AdminOperationsSection = () => {
                     opacity={0.65}
                   />
                   <YAxis
+                    width={42}
                     tick={{ fontSize: 12 }}
                     stroke="currentColor"
                     opacity={0.65}
@@ -257,11 +241,11 @@ const AdminOperationsSection = () => {
                     }}
                   />
                   <ReferenceLine
-                    y={4500}
+                    y={threshold}
                     stroke="#ef4444"
                     strokeDasharray="4 4"
                     label={{
-                      value: "Alert 4,500",
+                      value: "Alert " + threshold.toLocaleString(),
                       position: "insideTopRight",
                       fill: "#ef4444",
                       fontSize: 11,
@@ -288,30 +272,15 @@ const AdminOperationsSection = () => {
                 Sample surge alerts
               </h3>
               <div className="space-y-3">
-                {TIME_ALERTS.map((a, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-2xl border border-border bg-background/60 space-y-1"
-                  >
-                    <div className="flex items-center justify-between text-xs tabular-data">
-                      <span className="font-bold">
-                        {a.time} · {a.place}
-                      </span>
-                      <span
-                        className={cn(
-                          "font-semibold",
-                          a.level === "Critical"
-                            ? "text-red-500"
-                            : a.level === "Attention"
-                              ? "text-amber-500"
-                              : "text-success",
-                        )}
-                      >
-                        {a.level}
-                      </span>
+                {surges.length === 0 && <p className="text-sm">All sample periods are below the threshold.</p>}
+                {surges.map(point => (
+                  <div key={point.time} className="p-3.5 rounded-2xl border border-border bg-background/60 space-y-1">
+                    <div className="flex flex-wrap justify-between text-sm font-semibold tabular-data">
+                      <span>{point.time}</span>
+                      <span className="text-primary">{point.visitors.toLocaleString()} visitors</span>
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {a.message}
+                    <p className="text-xs text-muted-foreground">
+                      {(point.visitors - threshold).toLocaleString()} above the sample threshold
                     </p>
                   </div>
                 ))}
@@ -401,7 +370,7 @@ const AdminOperationsSection = () => {
                   key={item.id}
                   className="p-4 rounded-2xl border border-border bg-background/60 space-y-3"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="font-bold text-sm">{item.place}</div>
                       <div className="text-xs text-muted-foreground">
@@ -439,7 +408,7 @@ const AdminOperationsSection = () => {
                   </div>
 
                   <div className="space-y-1.5 tabular-data">
-                    <div className="flex justify-between text-xs">
+                    <div className="flex flex-wrap justify-between gap-1 text-xs">
                       <span className="font-bold text-base">
                         {item.currentCount.toLocaleString()}{" "}
                         <span className="text-xs font-normal text-muted-foreground">

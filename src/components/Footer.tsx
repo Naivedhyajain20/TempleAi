@@ -1,18 +1,20 @@
 import { useSomPath } from "@/contexts/SomPathContext";
+import { SITE_COPY } from "@/lib/i18n";
 
 const Footer = () => {
-  const { navigateToSection, enterAdminPortal, enterUserPortal, setPortalMode } = useSomPath();
+  const { navigateToSection, enterAdminPortal, enterUserPortal, setPortalMode, language } = useSomPath();
+  const t = SITE_COPY[language].nav;
 
   const userLinks = [
-    { id: "queue-management", label: "Queue System" },
-      { id: "tech-stack", label: "Visitor Guide" },
-    { id: "temple-map", label: "Temple Map & 3D" },
+    { id: "queue-management", label: t.queue },
+    { id: "tech-stack", label: t.guide },
+    { id: "temple-map", label: t.map },
   ];
 
   const supportLinks = [
-    { id: "traffic-management", label: "Traffic & Parking" },
-    { id: "special-assistance", label: "Special Assistance" },
-    { id: "contact", label: "Contact" },
+    { id: "traffic-management", label: t.traffic },
+    { id: "special-assistance", label: t.assistance },
+    { id: "contact", label: t.contact },
   ];
 
   return (

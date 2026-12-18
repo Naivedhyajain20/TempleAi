@@ -1,6 +1,15 @@
-import { useState,useEffect } from "react";
+import { revealPreview } from "@/lib/revealPreview";
+import { api } from "@/lib/api";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ShieldAlert, AlertTriangle, HeartPulse, CircleCheck, RotateCcw } from "lucide-react";
+import {
+  ShieldAlert,
+  AlertTriangle,
+  HeartPulse,
+  CircleCheck,
+  RotateCcw,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SPRING_SNAPPY, SECTION_TRANSITION } from "@/lib/motion";
@@ -19,17 +28,24 @@ interface DrillIncident {
   actionGuide: string;
 }
 
+const drillStart = Date.now();
+function drillTime(minutesAgo: number) {
+  return new Date(drillStart - minutesAgo * 60000).toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit",
+  }) + " IST";
+}
+
 const INITIAL_DRILLS: DrillIncident[] = [
   {
     id: "DRILL-101",
     title: "Gate 1 Crowd Bottleneck",
     severity: "Critical",
     zone: "East Gate Approach",
-    time: "19:31",
+    time: drillTime(0),
     assignedTeam: "Security Team A",
     status: "Open Drill",
     summary:
-      "Simulated inflow spike exceeding 85% gate corridor capacity ahead of evening Sandhya Aarti.",
+      "Simulated inflow spike exceeding 85% gate corridor capacity during a practice run.",
     actionGuide:
       "Open North Gate overflow lane and instruct queue stewards to pause new entry for 4 minutes.",
   },
@@ -38,7 +54,7 @@ const INITIAL_DRILLS: DrillIncident[] = [
     title: "Wheelchair Medical Escort",
     severity: "Medical",
     zone: "South Exit Ramp",
-    time: "19:24",
+    time: drillTime(7),
     assignedTeam: "First-Aid Unit 2",
     status: "Open Drill",
     summary:
@@ -51,7 +67,7 @@ const INITIAL_DRILLS: DrillIncident[] = [
     title: "Prasad Hall Queue Spillover",
     severity: "Elevated",
     zone: "Prasad Counter West",
-    time: "19:12",
+    time: drillTime(19),
     assignedTeam: "Steward Squad B",
     status: "Acknowledged",
     summary:
@@ -62,11 +78,38 @@ const INITIAL_DRILLS: DrillIncident[] = [
 ];
 
 const EmergencyAlertsSection = () => {
-  const [incidents, setIncidents] = useState<DrillIncident[]>(()=>JSON.parse(sessionStorage.getItem("sompath.drills")||"null")??INITIAL_DRILLS);
-  useEffect(()=>sessionStorage.setItem("sompath.drills",JSON.stringify(incidents)),[incidents]);
+  const cache = useQueryClient();
+  const key = ["drills"];
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () =>
+      (await api<DrillIncident[] | null>("drills")) ?? INITIAL_DRILLS,
+    refetchInterval: 10000,
+  });
+  const incidents = query.data ?? INITIAL_DRILLS;
+  const save = useMutation({
+    mutationFn: (list: DrillIncident[]) =>
+      api<DrillIncident[]>("drills", { list }),
+    onSuccess: (list) => {
+      cache.setQueryData(key, list);
+      toast.success("Drill saved");
+    },
+    onError: () => toast.error("Could not save drill"),
+  });
+  function setIncidents(
+    value: DrillIncident[] | ((old: DrillIncident[]) => DrillIncident[]),
+  ) {
+    save.mutate(typeof value === "function" ? value(incidents) : value);
+  }
   const [selectedId, setSelectedId] = useState<string>(INITIAL_DRILLS[0].id);
   const [filterStatus, setFilterStatus] = useState<"all" | "open">("all");
 
+  if (!query.data)
+    return (
+      <p role="status">
+        {query.isError ? "Drills unavailable" : "Loading drills…"}
+      </p>
+    );
   const visibleIncidents =
     filterStatus === "open"
       ? incidents.filter((inc) => inc.status === "Open Drill")
@@ -79,9 +122,10 @@ const EmergencyAlertsSection = () => {
 
   const handleAcknowledge = (id: string) => {
     setIncidents((prev) =>
-      prev.map((inc) => (inc.id === id ? { ...inc, status: "Acknowledged" } : inc)),
+      prev.map((inc) =>
+        inc.id === id ? { ...inc, status: "Acknowledged" } : inc,
+      ),
     );
-    toast.success(`Drill ${id} acknowledged locally`);
   };
 
   const resetDrills = () => {
@@ -108,11 +152,12 @@ const EmergencyAlertsSection = () => {
               Safety Alerts & Drill Inbox
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Select a local drill scenario, review assigned responders, and acknowledge it to test coordination.
+              Select a local drill scenario, review assigned responders, and
+              acknowledge it to test coordination.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
             <div className="liquid-glass-clear rounded-2xl p-1 flex items-center gap-1 text-xs">
               <button
                 type="button"
@@ -131,7 +176,9 @@ const EmergencyAlertsSection = () => {
                     className="absolute inset-0 rounded-xl bg-primary"
                   />
                 )}
-                <span className="relative z-10">All Drills ({incidents.length})</span>
+                <span className="relative z-10">
+                  All Drills ({incidents.length})
+                </span>
               </button>
               <button
                 type="button"
@@ -151,7 +198,8 @@ const EmergencyAlertsSection = () => {
                   />
                 )}
                 <span className="relative z-10">
-                  Open ({incidents.filter((i) => i.status === "Open Drill").length})
+                  Open (
+                  {incidents.filter((i) => i.status === "Open Drill").length})
                 </span>
               </button>
             </div>
@@ -169,14 +217,24 @@ const EmergencyAlertsSection = () => {
         </div>
 
         {/* Inbox + Readable Dense Detail Pane */}
-        <div className="grid lg:grid-cols-12 gap-6 items-start">
+        <div className="grid xl:grid-cols-12 gap-6 items-start">
           {/* Incident Inbox */}
-          <div className="lg:col-span-5 liquid-glass-dense rounded-3xl overflow-hidden divide-y divide-border">
+          <div className="xl:col-span-5 liquid-glass-dense rounded-3xl overflow-hidden divide-y divide-border">
             {visibleIncidents.length === 0 ? (
               <div className="p-8 text-center space-y-2 text-sm">
-                <CircleCheck className="w-7 h-7 text-success mx-auto" aria-hidden="true" />
-                <div className="font-semibold">All drill alerts acknowledged</div>
-                <Button type="button" size="sm" variant="outline" onClick={() => setFilterStatus("all")}>
+                <CircleCheck
+                  className="w-7 h-7 text-success mx-auto"
+                  aria-hidden="true"
+                />
+                <div className="font-semibold">
+                  All drill alerts acknowledged
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setFilterStatus("all")}
+                >
                   View all drills
                 </Button>
               </div>
@@ -195,7 +253,10 @@ const EmergencyAlertsSection = () => {
                   <button
                     key={inc.id}
                     type="button"
-                    onClick={() => setSelectedId(inc.id)}
+                    onClick={() => {
+                      setSelectedId(inc.id);
+                      revealPreview("incident-detail", 1280);
+                    }}
                     className={cn(
                       "w-full text-left p-4 transition-colors",
                       isSelected ? "bg-muted/80" : "hover:bg-muted/40",
@@ -230,7 +291,7 @@ const EmergencyAlertsSection = () => {
                         {inc.status}
                       </Badge>
                     </div>
-                    <div className="text-xs text-muted-foreground mt-1.5 tabular-data flex justify-between">
+                    <div className="text-xs text-muted-foreground mt-1.5 tabular-data flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                       <span>{inc.zone}</span>
                       <span>
                         {inc.time} · {inc.assignedTeam}
@@ -243,99 +304,144 @@ const EmergencyAlertsSection = () => {
           </div>
 
           {/* Incident Detail Pane */}
-          <div className="lg:col-span-7 liquid-glass-dense rounded-3xl p-6 sm:p-7">
+          <div
+            id="incident-detail"
+            className="scroll-mt-24 xl:col-span-7 liquid-glass-dense rounded-3xl p-4 sm:p-7"
+          >
             <AnimatePresence mode="wait">
-            {selectedIncident && (
-              <motion.div
-                key={`${selectedIncident.id}-${selectedIncident.status}`}
-                variants={SECTION_TRANSITION}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                className="space-y-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-border">
-                  <div className="space-y-1">
-                    <div className="text-xs font-mono text-muted-foreground">
-                      {selectedIncident.id} · Local Drill Scenario
+              {selectedIncident && (
+                <motion.div
+                  key={`${selectedIncident.id}-${selectedIncident.status}`}
+                  variants={SECTION_TRANSITION}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="space-y-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-border">
+                    <div className="space-y-1">
+                      <div className="text-xs font-mono text-muted-foreground">
+                        {selectedIncident.id} · Local Drill Scenario
+                      </div>
+                      <h3 className="text-2xl font-bold">
+                        {selectedIncident.title}
+                      </h3>
                     </div>
-                    <h3 className="text-2xl font-bold">{selectedIncident.title}</h3>
-                  </div>
 
-                  <Badge
-                    className={cn(
-                      "text-xs font-semibold px-3 py-1",
-                      selectedIncident.status === "Acknowledged"
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
-                        : selectedIncident.severity === "Critical"
-                          ? "bg-red-500/15 text-red-600 dark:text-red-300 border-red-500/35"
-                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35",
-                    )}
-                    variant="outline"
-                  >
-                    {selectedIncident.status}
-                  </Badge>
-                </div>
-
-                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-data">
-                  <div className="p-3 rounded-2xl border border-border bg-background/60">
-                    <dt className="text-muted-foreground">Severity</dt>
-                    <dd className="font-bold mt-1">{selectedIncident.severity}</dd>
-                  </div>
-                  <div className="p-3 rounded-2xl border border-border bg-background/60">
-                    <dt className="text-muted-foreground">Zone</dt>
-                    <dd className="font-bold mt-1">{selectedIncident.zone}</dd>
-                  </div>
-                  <div className="p-3 rounded-2xl border border-border bg-background/60">
-                    <dt className="text-muted-foreground">Logged Time</dt>
-                    <dd className="font-bold mt-1">{selectedIncident.time}</dd>
-                  </div>
-                  <div className="p-3 rounded-2xl border border-border bg-background/60">
-                    <dt className="text-muted-foreground">Assigned Team</dt>
-                    <dd><select aria-label="Assign drill team" className="w-full mt-1 bg-background py-2" value={selectedIncident.assignedTeam} onChange={e=>setIncidents(list=>list.map(item=>item.id===selectedIncident.id?{...item,assignedTeam:e.target.value}:item))}>
-                    {INITIAL_DRILLS.map(d=><option key={d.id}>{d.assignedTeam}</option>)}</select></dd>
-                  </div>
-                </dl>
-
-                <div className="space-y-3 text-sm">
-                  <div className="p-4 rounded-2xl border border-border bg-background/60 space-y-1">
-                    <div className="text-xs font-semibold text-muted-foreground">
-                      Scenario Summary
-                    </div>
-                    <p className="leading-relaxed">{selectedIncident.summary}</p>
-                  </div>
-
-                  <div className="p-4 rounded-2xl border border-border bg-background/60 space-y-1">
-                    <div className="text-xs font-semibold text-primary">
-                      Recommended Protocol
-                    </div>
-                    <p className="leading-relaxed">{selectedIncident.actionGuide}</p>
-                  </div>
-                </div>
-
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">
-                    Drill actions stay local and do not trigger external dispatches.
-                  </span>
-
-                  {selectedIncident.status === "Acknowledged" ? (
-                    <Button type="button" disabled variant="outline" className="rounded-xl">
-                      <CircleCheck className="w-4 h-4 mr-2 text-success" aria-hidden="true" />
-                      Drill Acknowledged
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      onClick={() => handleAcknowledge(selectedIncident.id)}
-                      className="rounded-xl font-semibold"
+                    <Badge
+                      className={cn(
+                        "text-xs font-semibold px-3 py-1",
+                        selectedIncident.status === "Acknowledged"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
+                          : selectedIncident.severity === "Critical"
+                            ? "bg-red-500/15 text-red-600 dark:text-red-300 border-red-500/35"
+                            : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35",
+                      )}
+                      variant="outline"
                     >
-                      <CircleCheck className="w-4 h-4 mr-2" aria-hidden="true" />
-                      Acknowledge Drill
-                    </Button>
-                  )}
-                </div>
-              </motion.div>
-            )}
+                      {selectedIncident.status}
+                    </Badge>
+                  </div>
+
+                  <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 text-xs tabular-data">
+                    <div className="p-3 rounded-2xl border border-border bg-background/60">
+                      <dt className="text-muted-foreground">Severity</dt>
+                      <dd className="font-bold mt-1">
+                        {selectedIncident.severity}
+                      </dd>
+                    </div>
+                    <div className="p-3 rounded-2xl border border-border bg-background/60">
+                      <dt className="text-muted-foreground">Zone</dt>
+                      <dd className="font-bold mt-1">
+                        {selectedIncident.zone}
+                      </dd>
+                    </div>
+                    <div className="p-3 rounded-2xl border border-border bg-background/60">
+                      <dt className="text-muted-foreground">Logged Time</dt>
+                      <dd className="font-bold mt-1">
+                        {selectedIncident.time}
+                      </dd>
+                    </div>
+                    <div className="p-3 rounded-2xl border border-border bg-background/60">
+                      <dt className="text-muted-foreground">Assigned Team</dt>
+                      <dd>
+                        <select
+                          aria-label="Assign drill team"
+                          className="w-full mt-1 bg-background py-2"
+                          value={selectedIncident.assignedTeam}
+                          onChange={(e) =>
+                            setIncidents((list) =>
+                              list.map((item) =>
+                                item.id === selectedIncident.id
+                                  ? { ...item, assignedTeam: e.target.value }
+                                  : item,
+                              ),
+                            )
+                          }
+                        >
+                          {INITIAL_DRILLS.map((d) => (
+                            <option key={d.id}>{d.assignedTeam}</option>
+                          ))}
+                        </select>
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="space-y-3 text-sm">
+                    <div className="p-4 rounded-2xl border border-border bg-background/60 space-y-1">
+                      <div className="text-xs font-semibold text-muted-foreground">
+                        Scenario Summary
+                      </div>
+                      <p className="leading-relaxed">
+                        {selectedIncident.summary}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-2xl border border-border bg-background/60 space-y-1">
+                      <div className="text-xs font-semibold text-primary">
+                        Recommended Protocol
+                      </div>
+                      <p className="leading-relaxed">
+                        {selectedIncident.actionGuide}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs text-muted-foreground">
+                      Drill actions stay local and do not trigger external
+                      dispatches.
+                    </span>
+
+                    {selectedIncident.status === "Acknowledged" ? (
+                      <Button
+                        type="button"
+                        disabled
+                        variant="outline"
+                        className="rounded-xl"
+                      >
+                        <CircleCheck
+                          className="w-4 h-4 mr-2 text-success"
+                          aria-hidden="true"
+                        />
+                        Drill Acknowledged
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        onClick={() => handleAcknowledge(selectedIncident.id)}
+                        className="rounded-xl font-semibold"
+                      >
+                        <CircleCheck
+                          className="w-4 h-4 mr-2"
+                          aria-hidden="true"
+                        />
+                        Acknowledge Drill
+                      </Button>
+                    )}
+                  </div>
+                </motion.div>
+              )}
             </AnimatePresence>
           </div>
         </div>

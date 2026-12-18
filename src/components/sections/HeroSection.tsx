@@ -35,16 +35,16 @@ const HeroSection = () => {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 container mx-auto px-4 py-20 pt-32">
-        <div className="max-w-4xl mx-auto text-center space-y-8 animate-fade-in relative z-10">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20">
-            <Activity className="w-4 h-4 text-primary" aria-hidden="true" />
-            <span className="text-sm font-medium text-primary">
+      <div className="relative z-10 container mx-auto px-4 py-16 pt-20 sm:py-20 sm:pt-28">
+        <div className="max-w-4xl mx-auto text-center space-y-6 sm:space-y-8 animate-fade-in relative z-10">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1 sm:px-4 sm:py-2 rounded-full bg-primary/10 border border-primary/20">
+            <Activity className="w-3 h-3 sm:w-4 sm:h-4 text-primary" aria-hidden="true" />
+            <span className="text-[11px] sm:text-sm font-medium text-primary">
               AI-Powered Pilgrimage Management
             </span>
           </div>
 
-          <h2 className="text-5xl md:text-7xl font-bold tracking-tight">
+          <h2 className="text-4xl sm:text-5xl md:text-7xl font-bold tracking-tight">
             Transforming Temple{" "}
             <span className="bg-gradient-warm bg-clip-text text-transparent">
               Pilgrimages
@@ -52,16 +52,16 @@ const HeroSection = () => {
             with AI
           </h2>
 
-          <p className="text-xl md:text-2xl text-muted-foreground max-w-3xl mx-auto">
+          <p className="text-lg sm:text-xl md:text-2xl text-muted-foreground max-w-3xl mx-auto">
             Plan darshan, check your queue and explore the temple map.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2 sm:pt-4">
             <Button
               type="button"
               size="lg"
               onClick={() => navigateToSection("queue-management")}
-              className="bg-gradient-warm text-white hover:opacity-90 transition-opacity flex items-center gap-2"
+              className="w-full sm:w-auto bg-gradient-warm text-white hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
             >
               Join the queue
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -71,14 +71,14 @@ const HeroSection = () => {
               size="lg"
               variant="outline"
               onClick={() => navigateToSection("contact")}
-              className="border-primary text-primary hover:bg-primary/10"
+              className="w-full sm:w-auto border-primary text-primary hover:bg-primary/10"
             >
               Contact Us
             </Button>
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-12">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8 pt-8 sm:pt-12">
             <div className="p-6 rounded-2xl bg-card/55 backdrop-blur-md border border-border animate-scale-in">
               <div className="text-4xl font-bold text-primary">6 am</div>
               <div className="text-muted-foreground mt-2">Darshan opens</div>

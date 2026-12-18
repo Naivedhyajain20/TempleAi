@@ -1,14 +1,18 @@
+import templeDusk from "@/assets/temple-dusk.webp";
 import { timings, accessInfo } from "./visitInfo";
-import { PLACE_CROWD_DATA } from "./twin/observations";
+import { useSimulation } from "./twin/useSimulation";
 import { useState } from "react";
 import {
   AnimatePresence,
   motion,
+  useReducedMotion,
   useScroll,
   useSpring,
   useMotionValueEvent,
 } from "motion/react";
 import {
+  Languages,
+  ChevronDown,
   Activity,
   ArrowRight,
   Ticket,
@@ -37,6 +41,7 @@ import Temple3D, { TEMPLE_HOTSPOTS } from "./Temple3D";
 import templeHero from "@/assets/temple-hero.jpg";
 import aiPredictionImg from "@/assets/ai-prediction.jpg";
 import { useSomPath } from "@/contexts/SomPathContext";
+import { LANGUAGE_LABELS, SITE_COPY, STORY_COPY } from "@/lib/i18n";
 import {
   SPRING_SNAPPY,
   SPRING_GENTLE,
@@ -44,11 +49,12 @@ import {
   FADE_UP_ITEM,
   SECTION_TRANSITION,
 } from "@/lib/motion";
+import { revealPreview } from "@/lib/revealPreview";
 import { cn } from "@/lib/utils";
 
 interface ProblemStory {
   num: string;
-  id: string;
+  id: "gates" | "queues" | "zones" | "access";
   icon: typeof Users;
   title: string;
   before: string;
@@ -117,19 +123,29 @@ const DEMO_TABS: { id: DemoTab; label: string; icon: typeof Ticket }[] = [
   { id: "admin", label: "Admin Place Monitor", icon: Shield },
 ];
 
-const PLACE_SNAPSHOT = PLACE_CROWD_DATA.slice(0, 4).map(zone => ({
-  name: zone.place,
-  pct: Math.round(100 * zone.currentCount / zone.capacity),
-  count: `${zone.currentCount} / ${zone.capacity}`,
-  status: zone.status,
-}));
-
 const LandingPage = () => {
-  const { enterUserPortal, enterAdminPortal, user } = useSomPath();
+  const reducedMotion = useReducedMotion();
+  const { enterUserPortal, enterAdminPortal, activeQueueSummary, user, language, setLanguage } = useSomPath();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const { zones } = useSimulation();
+  const [ticket] = useState(() => 100 + Math.floor(Math.random() * 900));
+  const [ahead] = useState(() => 1 + Math.floor(Math.random() * 8));
+  const previewZones = zones.slice(0, 4).map(zone => ({
+    name: zone.place,
+    pct: Math.round(100 * zone.currentCount / zone.capacity),
+    count: `${zone.currentCount} / ${zone.capacity}`,
+    status: zone.status,
+  }));
+
+  const copy = SITE_COPY[language];
 
   const [activeProblemIdx, setActiveProblemIdx] = useState(0);
-  const currentProblem = PROBLEM_STORIES[activeProblemIdx];
+  const [storyOpen, setStoryOpen] = useState(false);
+  const storyCopy = STORY_COPY[language];
+  const stories = "gates" in storyCopy
+    ? PROBLEM_STORIES.map(story => ({ ...story, ...storyCopy[story.id] }))
+    : PROBLEM_STORIES;
+  const currentProblem = stories[activeProblemIdx];
 
   const [demoTab, setDemoTab] = useState<DemoTab>("queue");
   const [demoQueueStage, setDemoQueueStage] = useState<
@@ -168,32 +184,73 @@ const LandingPage = () => {
           href="#top"
           whileHover={{ y: -1 }}
           whileTap={{ scale: 0.97 }}
-          className="wordmark min-h-[44px] inline-flex items-center font-semibold text-sm tracking-tight pointer-events-auto cursor-pointer"
+          className="wordmark min-h-[36px] sm:min-h-[44px] inline-flex items-center font-semibold text-sm tracking-tight pointer-events-auto cursor-pointer"
         >
-          <span aria-hidden="true">🛕</span>
+          <img src="/temple-mark.svg" alt="" width="36" height="48" className="h-[1.35em] w-[1.05em] shrink-0" />
           <span className="brand-name">SomPath</span>
         </motion.a>
 
-        <div className="flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto">
+          <label className="relative grid size-10 shrink-0 place-items-center rounded-full liquid-glass-clear md:hidden">
+            <Languages size={18} aria-hidden="true" />
+            <select
+              aria-label="Language selector"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              value={language}
+              onChange={(event) => {
+                const choice = LANGUAGE_LABELS.find(item => item.id === Number(event.target.value));
+                if (choice) setLanguage(choice.id);
+              }}
+            >
+              {LANGUAGE_LABELS.map(item => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+          </label>
+          <div
+            role="group"
+            aria-label="Language selector"
+            className="hidden md:flex items-center rounded-full liquid-glass-clear p-0.5 text-[10px] sm:text-[11px]"
+          >
+            {LANGUAGE_LABELS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setLanguage(item.id)}
+                aria-pressed={language === item.id}
+                title={item.name}
+                className={cn(
+                  "px-1.5 sm:px-2 min-h-[28px] sm:min-h-[32px] rounded-full font-semibold transition-colors cursor-pointer",
+                  language === item.id
+                    ? "bg-primary text-primary-foreground"
+                    : "text-inherit opacity-80 hover:opacity-100",
+                )}
+              >
+                {item.code}
+              </button>
+            ))}
+          </div>
           <Button
             type="button"
             variant="outline"
             onClick={() => enterAdminPortal("admin-overview")}
-            className="liquid-glass-clear rounded-full min-h-[44px] px-4 text-xs font-medium border-border cursor-pointer"
+            className="liquid-glass-clear rounded-full min-h-[36px] sm:min-h-[44px] px-3 sm:px-4 text-xs font-medium border-border cursor-pointer"
           >
             <Shield className="w-4 h-4 mr-1.5" aria-hidden="true" />
-            Admin
+            {["Admin", "स्टाफ", "સ્ટાફ"][language]}
           </Button>
           <Button
             type="button"
-            onClick={() => setAuthDialogOpen(true)}
-            className="rounded-full min-h-[44px] px-5 text-xs font-semibold cursor-pointer"
+            onClick={() => user ? (user.role==="admin"? enterAdminPortal():enterUserPortal()) : setAuthDialogOpen(true)}
+            className="rounded-full min-h-[36px] sm:min-h-[44px] max-w-[clamp(4.25rem,20vw,12rem)] px-3.5 sm:px-5 text-xs font-semibold cursor-pointer"
           >
-            {user && user.authMethod !== "guest"
-              ? user.name.split(" ")[0]
-              : "Sign In"}
+            <span className="truncate">
+              {user && user.authMethod !== "guest"
+                ? user.name.split(" ")[0]
+                : ["Sign In", "लॉगिन", "લૉગિન"][language]}
+            </span>
           </Button>
-          <div className="liquid-glass-clear rounded-full min-h-[44px] min-w-[44px] flex items-center justify-center">
+          <div className="liquid-glass-clear rounded-full min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center">
             <ThemeToggle />
           </div>
         </div>
@@ -216,25 +273,28 @@ const LandingPage = () => {
             >
               <motion.div variants={FADE_UP_ITEM} className="pilgrimage-badge">
                 <Activity size={16} aria-hidden="true" />
-                AI-Powered Pilgrimage Management
+                {copy.heroEyebrow}
               </motion.div>
-              <motion.h1 variants={FADE_UP_ITEM} id="hero-heading">
+              <div className="hero-title">
                 <svg className="courtyard-wordmark" viewBox="0 0 1100 200" aria-hidden="true">
                   <defs>
-                    <linearGradient id="sompath-fade" x2="0" y2="1">
-                      <stop stopColor="white" stopOpacity=".52" />
-                      <stop offset=".48" stopColor="white" stopOpacity=".18" />
-                      <stop offset="1" stopColor="white" stopOpacity=".025" />
+                    <linearGradient id="sompath-fade" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="190">
+                      <stop stopColor="#cfb9a6" stopOpacity=".44" />
+                      <stop offset=".36" stopColor="#f9e6d4" stopOpacity=".26" />
+                      <stop offset=".72" stopColor="#fff5ea" stopOpacity=".10" />
+                      <stop offset="1" stopColor="#fff5ea" stopOpacity="0" />
                     </linearGradient>
                   </defs>
-                  <text x="550" y="189" textAnchor="middle" textLength="1060"
+                  <text x="550" y="189" textAnchor="middle" textLength="1080"
                     lengthAdjust="spacingAndGlyphs" fill="url(#sompath-fade)">SOMPATH</text>
                 </svg>
-                Transforming Temple <br />
-                <span>Pilgrimages</span> with AI
-              </motion.h1>
+                <motion.h1 variants={FADE_UP_ITEM} id="hero-heading">
+                  {copy.heroTitlePrefix} <br />
+                  <span>{copy.heroTitleAccent}</span>{copy.heroTitleSuffix}
+                </motion.h1>
+              </div>
               <motion.p variants={FADE_UP_ITEM}>
-                SomPath helps temple teams spot crowded areas and manage queues so devotees can plan a smoother darshan.
+                {copy.heroSubtitle}
               </motion.p>
 
               <motion.div variants={FADE_UP_ITEM} className="actions">
@@ -249,7 +309,7 @@ const LandingPage = () => {
                     onClick={() => enterUserPortal("queue-management")}
                     className="w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-semibold cursor-pointer"
                   >
-                    Join the queue
+                    {["Join the queue", "कतार में जुड़ें", "કતારમાં જોડાઓ"][language]}
                     <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
                   </Button>
                 </motion.div>
@@ -265,7 +325,7 @@ const LandingPage = () => {
                     onClick={() => enterUserPortal("temple-map")}
                     className="w-full sm:w-auto min-h-[48px] px-7 rounded-xl liquid-glass-clear border-primary/45 font-medium cursor-pointer"
                   >
-                    Explore temple map
+                    {["Explore temple map", "मंदिर का नक्शा देखें", "મંદિરનો નકશો જુઓ"][language]}
                   </Button>
                 </motion.div>
               </motion.div>
@@ -279,26 +339,30 @@ const LandingPage = () => {
               {[
                 {
                   icon: Ticket,
-                  title: "Queue Pass",
-                  sub: "Demo token & wait",
+                  title: ["Queue Pass", "कतार पास", "કતાર પાસ"][language],
+                  sub: activeQueueSummary
+                    ? "#" + activeQueueSummary.number + " · " + (activeQueueSummary.stage === "called"
+                      ? ["Called", "बुलाया गया", "બોલાવ્યા"][language]
+                      : activeQueueSummary.waitMinutes + [" min", " मिनट", " મિનિટ"][language])
+                    : ["Demo token & wait", "टोकन और प्रतीक्षा", "ટોકન અને રાહ"][language],
                   action: () => enterUserPortal("queue-management"),
                 },
                 {
                   icon: Clock3,
-                  title: "Darshan hours",
+                  title: ["Darshan hours", "दर्शन का समय", "દર્શન સમય"][language],
                   sub: "6 am – 10 pm IST",
                   action: () => enterUserPortal("tech-stack"),
                 },
                 {
                   icon: MessageCircle,
-                  title: "Temple Guide",
-                  sub: "Timings & gates FAQ",
+                  title: ["Temple Guide", "मंदिर गाइड", "મંદિર માર્ગદર્શિકા"][language],
+                  sub: ["Timings & gates FAQ", "समय और द्वार", "સમય અને દ્વાર"][language],
                   action: () => enterUserPortal("tech-stack"),
                 },
                 {
                   icon: MapIcon,
-                  title: "3D Campus Map",
-                  sub: "2D & 3D navigation",
+                  title: ["3D Campus Map", "परिसर का 3D नक्शा", "પરિસરનો 3D નકશો"][language],
+                  sub: ["2D & 3D navigation", "2D और 3D दृश्य", "2D અને 3D દૃશ્ય"][language],
                   action: () => enterUserPortal("temple-map"),
                 },
               ].map((item) => (
@@ -337,25 +401,77 @@ const LandingPage = () => {
         >
           <div className="section-title mb-10">
             <p className="text-xs font-semibold text-muted-foreground">
-              01 / Why We Built SomPath
+              01 / {["Why We Built SomPath", "हमने SomPath क्यों बनाया", "અમે SomPath કેમ બનાવ્યું"][language]}
             </p>
             <h2
               id="problem-heading"
               className="text-3xl sm:text-4xl font-bold tracking-tight"
             >
-              How AI helps manage temple crowds
+              {["How AI helps manage temple crowds", "AI से मंदिर की भीड़ का प्रबंधन", "AI થી મંદિરમાં ભીડનું સંચાલન"][language]}
             </h2>
           </div>
 
           <p className="max-w-3xl text-base sm:text-lg leading-relaxed -mt-4 mb-9">
-            We plan to connect SomPath to the temple’s existing CCTV cameras.
-            AI will estimate how many people are waiting at each gate so staff can
-            spot a growing queue and decide when to open another lane.
-            In the demo, staff upload a snapshot and review the count before it appears on the dashboard.
+            {storyCopy.intro}
           </p>
-          <div className="grid lg:grid-cols-12 gap-8 items-stretch">
+          <div className="divide-y divide-border border-y border-border lg:hidden">
+            {stories.map((story, idx) => {
+              const expanded = storyOpen && activeProblemIdx === idx;
+              const id = `story-${story.id}`;
+              return (
+                <div key={story.id} id={id} className="scroll-mt-24">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={`${id}-preview`}
+                    onClick={() => {
+                      setActiveProblemIdx(idx);
+                      setStoryOpen(!expanded);
+                      revealPreview(id);
+                    }}
+                    className={cn(
+                      "flex w-full items-start gap-3 py-4 px-2 text-left",
+                      expanded && "text-primary",
+                    )}
+                  >
+                    <span className="pt-0.5 font-mono text-sm font-bold">{story.num}</span>
+                    <span className="flex-1 space-y-1">
+                      <span className="block font-semibold">{story.title}</span>
+                      <span className="block text-sm leading-relaxed text-muted-foreground">
+                        {story.before}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn("mt-1 size-4 shrink-0 transition-transform", expanded && "rotate-180")}
+                    />
+                  </button>
+                  <figure
+                    id={`${id}-preview`}
+                    hidden={!expanded}
+                    className="mb-4 overflow-hidden rounded-2xl border border-border bg-card"
+                  >
+                    {expanded && (
+                      <>
+                        <img
+                          src={story.image}
+                          alt={story.caption}
+                          className="h-[clamp(8rem,40vw,15rem)] w-full object-cover"
+                        />
+                        <figcaption className="space-y-1 p-4">
+                          <span className="text-xs font-semibold text-primary">{storyCopy.after}</span>
+                          <p className="text-sm leading-relaxed">{story.after}</p>
+                        </figcaption>
+                      </>
+                    )}
+                  </figure>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden lg:grid lg:grid-cols-12 gap-8 items-stretch">
             <div className="lg:col-span-5 divide-y divide-border border-y border-border">
-              {PROBLEM_STORIES.map((story, idx) => {
+              {stories.map((story, idx) => {
                 const active = idx === activeProblemIdx;
                 return (
                   <button
@@ -431,7 +547,7 @@ const LandingPage = () => {
                     exit="exit"
                     className="liquid-glass-dense rounded-2xl p-5 sm:p-6 space-y-4"
                   >
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="font-semibold text-primary">
                         {currentProblem.num} · {currentProblem.title}
                       </span>
@@ -440,7 +556,7 @@ const LandingPage = () => {
                     <div className="grid sm:grid-cols-2 gap-4 text-sm">
                       <div>
                         <div className="text-[11px] font-semibold text-muted-foreground mb-1">
-                          Before
+                          {storyCopy.before}
                         </div>
                         <p className="text-foreground/85 leading-relaxed">
                           {currentProblem.before}
@@ -448,7 +564,7 @@ const LandingPage = () => {
                       </div>
                       <div className="sm:border-l sm:border-border sm:pl-4">
                         <div className="text-[11px] font-semibold text-primary mb-1">
-                          With SomPath
+                          {storyCopy.after}
                         </div>
                         <p className="text-foreground leading-relaxed">
                           {currentProblem.after}
@@ -538,7 +654,7 @@ const LandingPage = () => {
                         Digital Darshan Queue
                       </h3>
                       <p className="text-sm text-muted-foreground leading-relaxed">
-                        Try a demo token to see how many groups are ahead of you and when it’s your turn. Your pass stays in this browser.
+                        Try a demo token to see how many groups are ahead of you and when it’s your turn. Sign in to keep your pass across devices.
                       </p>
                       <div className="flex flex-wrap gap-2 pt-1">
                         {(["waiting", "called", "served"] as const).map(
@@ -546,7 +662,10 @@ const LandingPage = () => {
                             <button
                               key={stage}
                               type="button"
-                              onClick={() => setDemoQueueStage(stage)}
+                              onClick={() => {
+                                setDemoQueueStage(stage);
+                                revealPreview("demo-result");
+                              }}
                               className={cn(
                                 "px-3 py-1.5 rounded-lg text-xs font-semibold capitalize border cursor-pointer transition-colors",
                                 demoQueueStage === stage
@@ -572,25 +691,25 @@ const LandingPage = () => {
                       </Button>
                     </div>
 
-                    <div className="lg:col-span-7 liquid-glass-dense rounded-3xl p-6 border-2 border-dashed border-primary/40 space-y-5">
-                      <div className="flex items-start justify-between">
+                    <div id="demo-result" className="scroll-mt-64 lg:col-span-7 liquid-glass-dense rounded-3xl p-6 border-2 border-dashed border-primary/40 space-y-5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="text-xs text-muted-foreground">
                             Demo Darshan Pass
                           </div>
                           <div className="text-4xl font-bold text-primary tabular-data">
-                            #148
+                            #{ticket}
                           </div>
                         </div>
                         <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted">
-                          Now Serving #146
+                          Now Serving #{demoQueueStage === "waiting" ? ticket - ahead : demoQueueStage === "called" ? ticket : ticket + 1}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 text-xs text-center font-semibold">
+                      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-center font-semibold">
                         <motion.div
                           layout
                           className={cn(
-                            "p-3 rounded-xl border",
+                            "p-2 sm:p-3 rounded-xl border",
                             demoQueueStage === "waiting"
                               ? "bg-primary text-primary-foreground border-primary"
                               : "bg-success/15 text-success border-success/30",
@@ -601,7 +720,7 @@ const LandingPage = () => {
                         <motion.div
                           layout
                           className={cn(
-                            "p-3 rounded-xl border",
+                            "p-2 sm:p-3 rounded-xl border",
                             demoQueueStage === "called"
                               ? "bg-primary text-primary-foreground border-primary"
                               : demoQueueStage === "served"
@@ -614,7 +733,7 @@ const LandingPage = () => {
                         <motion.div
                           layout
                           className={cn(
-                            "p-3 rounded-xl border",
+                            "p-2 sm:p-3 rounded-xl border",
                             demoQueueStage === "served"
                               ? "bg-success text-success-foreground border-success"
                               : "border-border text-muted-foreground",
@@ -640,7 +759,10 @@ const LandingPage = () => {
                         <Button
                           type="button"
                           variant="outline"
-                          onClick={() => setShowOverlayBoxes(!showOverlayBoxes)}
+                          onClick={() => {
+                            setShowOverlayBoxes(!showOverlayBoxes);
+                            revealPreview("demo-result");
+                          }}
                           className="rounded-xl text-xs cursor-pointer"
                         >
                           {showOverlayBoxes
@@ -661,7 +783,7 @@ const LandingPage = () => {
                       </div>
                     </div>
 
-                    <div className="lg:col-span-7 relative rounded-2xl overflow-hidden bg-slate-950 h-[270px] border border-border">
+                    <div id="demo-result" className="scroll-mt-64 lg:col-span-7 relative rounded-2xl overflow-hidden bg-slate-950 h-[230px] sm:h-[270px] border border-border">
                       <img
                         src={aiPredictionImg}
                         alt="Sample crowd detection scene"
@@ -675,7 +797,7 @@ const LandingPage = () => {
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             transition={{ duration: 0.25 }}
-                            className="absolute inset-x-10 bottom-8 top-14 grid grid-cols-5 gap-3 pointer-events-none"
+                            className="absolute inset-x-5 sm:inset-x-10 bottom-8 top-14 grid grid-cols-5 gap-2 sm:gap-3 pointer-events-none"
                           >
                             {[0, 1, 2, 3, 4].map((box) => (
                               <motion.div
@@ -697,7 +819,7 @@ const LandingPage = () => {
                           </motion.div>
                         )}
                       </AnimatePresence>
-                      <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-black/75 text-white text-xs font-mono">
+                      <div className="absolute top-3 left-3 right-3 sm:right-auto px-3 py-1 rounded-lg bg-black/75 text-white text-[11px] sm:text-xs font-mono truncate">
                         Browser Estimate · Summary / Detailed / Technical
                       </div>
                     </div>
@@ -718,7 +840,10 @@ const LandingPage = () => {
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => setBotTopic("timings")}
+                          onClick={() => {
+                            setBotTopic("timings");
+                            revealPreview("demo-result");
+                          }}
                           className={cn(
                             "px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer",
                             botTopic === "timings"
@@ -730,7 +855,10 @@ const LandingPage = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setBotTopic("stepfree")}
+                          onClick={() => {
+                            setBotTopic("stepfree");
+                            revealPreview("demo-result");
+                          }}
                           className={cn(
                             "px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer",
                             botTopic === "stepfree"
@@ -754,13 +882,13 @@ const LandingPage = () => {
                       </Button>
                     </div>
 
-                    <div className="lg:col-span-7 liquid-glass-dense rounded-2xl p-5 space-y-3 text-sm">
+                    <div id="demo-result" className="scroll-mt-64 lg:col-span-7 liquid-glass-dense rounded-2xl p-5 space-y-3 text-sm">
                       <motion.div
                         key={`q-${botTopic}`}
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={SPRING_SNAPPY}
-                        className="p-3 rounded-xl bg-primary text-primary-foreground font-medium ml-auto max-w-[75%]"
+                        className="p-3 rounded-xl bg-primary text-primary-foreground font-medium ml-auto max-w-[88%] sm:max-w-[75%]"
                       >
                         {botTopic === "timings"
                           ? "What are today’s darshan & Aarti timings?"
@@ -793,7 +921,7 @@ const LandingPage = () => {
                         Admin Place &amp; Time Console
                       </h3>
                       <p className="text-sm text-muted-foreground leading-relaxed">
-                        Compare zone counts, review snapshots and assign teams in a local drill. This preview uses sample data.
+                        Compare zone counts, review snapshots and assign teams in a local drill. Sample counts update every 15 seconds.
                       </p>
                       <Button
                         type="button"
@@ -806,9 +934,9 @@ const LandingPage = () => {
                     </div>
 
                     <div className="lg:col-span-7 liquid-glass-dense rounded-2xl p-5 space-y-3 text-xs tabular-data">
-                      {PLACE_SNAPSHOT.map((place, idx) => (
+                      {previewZones.map((place, idx) => (
                         <div key={place.name} className="space-y-1">
-                          <div className="flex justify-between">
+                          <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                             <span className="font-semibold">{place.name}</span>
                             <span className="text-muted-foreground">
                               {place.count} ({place.pct}%) · {place.status}
@@ -824,9 +952,9 @@ const LandingPage = () => {
                               }}
                               className={cn(
                                 "h-full w-full origin-left rounded-full",
-                                place.pct > 80
+                                place.status === "High Alert"
                                   ? "bg-destructive"
-                                  : place.pct > 70
+                                  : place.status === "Busy"
                                     ? "bg-warning"
                                     : "bg-success",
                               )}
@@ -866,7 +994,23 @@ const LandingPage = () => {
                 </p>
               </div>
 
-              <div className="space-y-2">
+              <label className="block text-sm font-semibold lg:hidden">
+                {["Campus zone", "परिसर का क्षेत्र", "પરિસર વિસ્તાર"][language]}
+                <select
+                  className="mt-2 block w-full rounded-xl border bg-card px-3 py-3 text-foreground"
+                  value={selectedHotspotId ?? ""}
+                  onChange={(event) => {
+                    setSelectedHotspotId(event.target.value);
+                    revealPreview("campus-preview");
+                  }}
+                >
+                  <option value="" disabled>Select a zone</option>
+                  {TEMPLE_HOTSPOTS.map(hs => (
+                    <option key={hs.id} value={hs.id}>{hs.labels[language]}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="hidden space-y-2 lg:block">
                 {TEMPLE_HOTSPOTS.map((hs) => {
                   const selected = selectedHotspotId === hs.id;
                   return (
@@ -882,14 +1026,14 @@ const LandingPage = () => {
                           : "bg-background/60 border-border hover:border-primary/40",
                       )}
                     >
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-2 min-w-0">
                         <MapPin
                           className="w-3.5 h-3.5 shrink-0"
                           aria-hidden="true"
                         />
-                        {hs.label}
+                        <span className="truncate">{hs.labels[language]}</span>
                       </span>
-                      <span className="opacity-75 max-w-[130px]">
+                      <span className="opacity-75 text-[11px] max-w-[130px] sm:max-w-[165px] text-right line-clamp-2 shrink-0 hidden min-[380px]:inline">
                         {hs.description}
                       </span>
                     </motion.button>
@@ -901,100 +1045,68 @@ const LandingPage = () => {
                 type="button"
                 variant="outline"
                 onClick={() => enterUserPortal("temple-map")}
-                className="w-full rounded-xl min-h-[44px] cursor-pointer"
+                className="hidden lg:inline-flex w-full rounded-xl min-h-[44px] cursor-pointer"
               >
                 <MapIcon className="w-4 h-4 mr-2" aria-hidden="true" />
                 Open Full 2D &amp; 3D Map
               </Button>
             </div>
 
-            <div className="lg:col-span-8 min-w-0">
+            <div id="campus-preview" className="lg:col-span-8 min-w-0 scroll-mt-44">
               <Temple3D
                 variant="interactive"
                 selectedHotspotId={selectedHotspotId}
                 onSelectHotspot={(hs) => setSelectedHotspotId(hs?.id ?? null)}
-                className="h-[400px] sm:h-[490px]"
+                className="h-[420px] sm:h-[440px] lg:h-[490px]"
               />
-            </div>
-          </div>
-        </motion.section>
-
-        {/* 5. Role Clarity + Phone OTP / Email Auth */}
-        <motion.section
-          aria-labelledby="auth-heading"
-          initial={false}
-          className="py-20 px-4 sm:px-6 max-w-6xl mx-auto"
-        >
-          <div className="account-access grid lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-6 space-y-5">
-              <p className="text-xs font-semibold text-muted-foreground">
-                04 / Access &amp; Accounts
-              </p>
-              <h2
-                id="auth-heading"
-                className="text-3xl font-bold tracking-tight"
+              <Button
+                variant="outline"
+                onClick={() => enterUserPortal("temple-map")}
+                className="mt-4 w-full min-h-11 rounded-xl lg:hidden"
               >
-                Sign in with Phone OTP or Email
-              </h2>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2
-                    className="w-4 h-4 text-primary shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong className="text-foreground">Devotee Portal:</strong>{" "}
-                    Queue System, Visitor Guide, 3D/2D
-                    Campus Map, Traffic &amp; Assistance.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <ShieldAlert
-                    className="w-4 h-4 text-primary shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong className="text-foreground">Admin Console:</strong>{" "}
-                    CCTV snapshot analysis, simulated zone counts, hourly alerts and safety drills.
-                  </span>
-                </li>
-              </ul>
-
-              <div className="flex flex-wrap gap-3 pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => enterUserPortal("queue-management")}
-                  className="rounded-xl min-h-[44px] cursor-pointer"
-                >
-                  Open Devotee Portal
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => enterAdminPortal("admin-overview")}
-                  className="rounded-xl min-h-[44px] cursor-pointer"
-                >
-                  <Shield className="w-4 h-4 mr-1.5" aria-hidden="true" />
-                  Open Admin Console
-                </Button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <AuthForm />
+                <MapIcon aria-hidden="true" />
+                Open Full 2D &amp; 3D Map
+              </Button>
             </div>
           </div>
         </motion.section>
+
+        <section aria-labelledby="auth-heading" className="darshan-close">
+          <h2 id="auth-heading">
+            {["Ready for darshan?", "दर्शन के लिए तैयार हैं?", "દર્શન માટે તૈયાર છો?"][language]}
+          </h2>
+          <motion.img
+            src={templeDusk}
+            alt={["A sandstone temple in the last light of sunset", "सूर्यास्त की सुनहरी रोशनी में मंदिर", "સૂર્યાસ્તના સોનેરી પ્રકાશમાં મંદિર"][language]}
+            width={2172}
+            height={724}
+            loading="lazy"
+            decoding="async"
+            initial={reducedMotion ? false : { opacity: 0.65, scale: 1.035 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: reducedMotion ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] }}
+          />
+          <div className="closing-actions">
+            <Button className="rounded-full min-h-12 px-6" onClick={() => user ? enterUserPortal("queue-management") : setAuthDialogOpen(true)}>
+              {user ? copy.ctaQueue : ["Sign in to get a pass", "पास के लिए लॉगिन करें", "પાસ માટે લૉગિન કરો"][language]}
+              <ArrowRight size={17} aria-hidden="true" />
+            </Button>
+            <Button className="rounded-full min-h-12 px-6" variant="outline" onClick={() => enterAdminPortal()}>
+              <Shield size={16} aria-hidden="true" />
+              {["Staff console", "स्टाफ कंसोल", "સ્ટાફ કન્સોલ"][language]}
+            </Button>
+          </div>
+        </section>
       </main>
 
-      <footer className="py-8 px-4 text-center text-xs text-muted-foreground border-t border-border">
-        SomPath Pilgrimage Platform / AI-Powered Pilgrimage Management / Built
-        by <span className="font-semibold text-foreground">NAIVEDHYA JAIN</span>
+      <footer className="dusk-credit">
+        <span>SomPath Pilgrimage Platform / {copy.heroEyebrow}</span>
+        <span>Built by <strong>NAIVEDHYA JAIN</strong></span>
       </footer>
 
       <Dialog open={authDialogOpen} onOpenChange={setAuthDialogOpen}>
-        <DialogContent className="max-w-md p-0 bg-transparent border-none shadow-none">
+        <DialogContent className="max-w-md p-0 bg-transparent border-none shadow-none rounded-3xl">
           <DialogHeader className="sr-only">
             <DialogTitle>Sign in to SomPath</DialogTitle>
             <DialogDescription>

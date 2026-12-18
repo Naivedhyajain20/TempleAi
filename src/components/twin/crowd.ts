@@ -1,11 +1,11 @@
-import { HOURLY_CROWD_DATA, PLACE_CROWD_DATA } from "./observations";
+import type { simulate } from "./observations";
 import { places } from "./places";
 export const density = ["#198653", "#f6cf35", "#f17c22", "#c33328", "#858892"];
-export const history = HOURLY_CROWD_DATA;
+
 export function snapshot(
   hour: number,
   festival: boolean,
-  records = PLACE_CROWD_DATA,
+  { zones: records, history, waiting }: ReturnType<typeof simulate>,
 ) {
   const factor = (history[hour].visitors / 4285) * (festival ? 1.35 : 1);
   const zones = places
@@ -15,7 +15,7 @@ export function snapshot(
       const capacity = record?.capacity ?? 420;
       const count = record?.capturedAt
         ? record.currentCount
-        : Math.round((record?.currentCount ?? 273) * factor);
+        : Math.round((record?.currentCount ?? waiting) * factor);
       const load = count / capacity;
       return {
         p,

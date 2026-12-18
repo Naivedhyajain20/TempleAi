@@ -26,9 +26,10 @@ import {
 } from "lucide-react";
 import type { Temple3DProps } from "../Temple3D";
 import { useSomPath } from "@/contexts/SomPathContext";
+import type { SiteLanguage } from "@/lib/i18n";
 import { categories, places, matchPlaces, type Place } from "./places";
 import Scene, { presets, lights, type Flight } from "./Scene";
-import { density, history, snapshot } from "./crowd";
+import { density, snapshot } from "./crowd";
 import "./viewer.css";
 const panels = ["Places", "Layers", "Views", "Crowds"];
 const defaults = () => categories.map(() => true);
@@ -45,18 +46,20 @@ export default function Viewer({
   onSelectHotspot,
   dashboard,
 }: Temple3DProps) {
-  const { activeQueueSummary } = useSomPath();
+  const { activeQueueSummary, language, setLanguage } = useSomPath();
   const root = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   const [tab, setTab] = useState(-1),
     [query, setQuery] = useState(""),
-    [lang, setLang] = useState(0),
     [full, setFull] = useState(false);
+  const lang = language;
+  const setLang = (next: number) =>
+    setLanguage((next === 1 || next === 2 ? next : 0) as SiteLanguage);
   const [selected, setSelected] = useState<Place | undefined>(() =>
     dashboard ? places.find((p) => p.id === selectedHotspotId) : undefined,
   );
   const [flight, fly] = useState<Flight>({ index: 0, place: selected });
-  const {zones,readings} = useReadings();
+  const {zones,readings,history,waiting,parking} = useReadings();
   const [layers, setLayers] = useState(defaults),
     [labels, setLabels] = useState(true),
     [heat, setHeat] = useState(location.hash === "#staff-map"),
@@ -65,12 +68,12 @@ export default function Viewer({
     [rotate, setRotate] = useState(false),
     [moving, setMoving] = useState(!useReducedMotion());
   const [quality, setQuality] = useState(
-      innerWidth < 720 || navigator.hardwareConcurrency < 6 ? 1 : 2,
+      navigator.hardwareConcurrency <= 4 || innerWidth < 360 ? 0 : innerWidth < 720 || navigator.hardwareConcurrency < 6 ? 1 : 2,
     ),
     [loaded, setLoaded] = useState(false);
   const [festival, setFestival] = useState(false),
     [hour, setHour] = useState(2);
-  const crowd = useMemo(() => snapshot(hour, festival, zones), [hour, festival, zones]);
+  const crowd = useMemo(() => snapshot(hour, festival, {zones,history,waiting,parking}), [hour, festival, zones,history,waiting,parking]);
   const results = matchPlaces(query);
   const visible = places
     .filter((p) => layers[p.category])
@@ -237,7 +240,7 @@ export default function Viewer({
       <div className="tw-stage">
         <Canvas
           camera={{ position: [69, 40, 91], fov: 43, near: 0.15, far: 1200 }}
-          shadows
+          shadows={quality > 0}
           dpr={[1, [1, 1.15, 1.5, 2][quality]]}
           gl={{ antialias: true, alpha: false }}
           fallback={<p>WebGL unavailable. Use the 2D map.</p>}
@@ -451,35 +454,6 @@ export default function Viewer({
             )}
           </aside>
         )}
-        {selected && tab < 0 && (
-          <aside className="tw-panel tw-details" aria-live="polite">
-            <header>
-              <strong>{selected.labels[lang]}</strong>
-              {icon("Close details", X, () => select())}
-            </header>
-            <small>{categories[selected.category]}</small>
-            <p>{selected.description}</p>
-            {zone && (
-              <strong>
-                {zone.capturedAt ? "Snapshot · "+new Date(zone.capturedAt).toLocaleString()+" · " : "Simulation "}{zone.count} / {zone.capacity}
-              </strong>
-            )}
-            <p>
-              Availability, distance and step-free access require local
-              confirmation.
-            </p>
-            {selected.source ? (
-              <a target="_blank" rel="noreferrer" href={selected.source}>
-                {selected.category === 7
-                  ? "Booking & contact"
-                  : "Public reference"}
-              </a>
-            ) : (
-              <small>Illustrative location and service</small>
-            )}
-            <p>Not for emergency navigation.</p>
-          </aside>
-        )}
         {heat && (
           <div className="tw-key">
             {["Low", "Moderate", "High", "Very high", "Unknown"].map((t, i) => (
@@ -490,6 +464,35 @@ export default function Viewer({
           </div>
         )}
       </div>
+      {selected && tab < 0 && (
+        <aside className="tw-panel tw-details" aria-live="polite">
+          <header>
+            <strong>{selected.labels[lang]}</strong>
+            {icon("Close details", X, () => select())}
+          </header>
+          <small>{categories[selected.category]}</small>
+          <p>{selected.description}</p>
+          {zone && (
+            <strong>
+              {zone.capturedAt ? "Snapshot · "+new Date(zone.capturedAt).toLocaleString()+" · " : "Simulation "}{zone.count} / {zone.capacity}
+            </strong>
+          )}
+          <p>
+            Availability, distance and step-free access require local
+            confirmation.
+          </p>
+          {selected.source ? (
+            <a target="_blank" rel="noreferrer" href={selected.source}>
+              {selected.category === 7
+                ? "Booking & contact"
+                : "Public reference"}
+            </a>
+          ) : (
+            <small>Illustrative location and service</small>
+          )}
+          <p>Not for emergency navigation.</p>
+        </aside>
+      )}
     </div>
   );
 }

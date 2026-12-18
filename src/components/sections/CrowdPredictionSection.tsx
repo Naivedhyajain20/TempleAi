@@ -1,3 +1,4 @@
+import CameraBoard from "../CameraBoard";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion } from "motion/react";
 import {
@@ -320,15 +321,14 @@ const CrowdPredictionSection = () => {
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
               Export a JPG, PNG or WebP snapshot from your existing CCTV system.
-              Upload it here to estimate how many people are visible. No live
-              feed is connected.
+              Estimate visible people in a snapshot or a frame from a connected device camera.
             </p>
           </div>
 
           {/* Compact External Glass Toolbar */}
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="liquid-glass-clear rounded-xl p-1 flex items-center gap-1 text-xs"
+              className="liquid-glass-clear w-full sm:w-auto rounded-xl p-1 flex items-center gap-1 text-xs"
               role="group"
               aria-label="Bounding box detail level"
             >
@@ -340,7 +340,7 @@ const CrowdPredictionSection = () => {
                     type="button"
                     onClick={() => setDetailLevel(level)}
                     className={cn(
-                      "relative px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer",
+                      "relative flex-1 px-1 sm:px-3 min-h-10 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer",
                       active
                         ? "text-primary-foreground"
                         : "text-foreground/80 hover:text-foreground",
@@ -403,10 +403,20 @@ const CrowdPredictionSection = () => {
             {presets[mode].description}
           </p>
         </div>
+        <CameraBoard disabled={!isEngineReady||isAnalyzing||saving||isCameraActive}
+          onCapture={canvas=>{
+           if(objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+           objectUrlRef.current=null
+           setCaptured(localTime(new Date()))
+           setZone("")
+           setImagePreview(canvas.toDataURL("image/jpeg"))
+           sourceRef.current=canvas
+           analyzeImage(canvas)
+          }}/>
         {/* Workspace Grid: Image-First Dark Neutral Canvas + Results Beside/Below */}
         <div className="grid xl:grid-cols-12 gap-6 items-start">
           <div className="xl:col-span-8">
-            <div className="relative rounded-3xl overflow-hidden bg-slate-950 text-slate-50 border border-white/15 min-h-[380px] sm:min-h-[500px] shadow-2xl flex flex-col">
+            <div className="relative rounded-3xl overflow-hidden bg-slate-950 text-slate-50 border border-white/15 min-h-[320px] sm:min-h-[460px] lg:min-h-[500px] shadow-2xl flex flex-col">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -445,7 +455,7 @@ const CrowdPredictionSection = () => {
                     </div>
                   )}
 
-                  <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                  <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-3 w-full">
                     <Button
                       type="button"
                       disabled={!isEngineReady}
@@ -478,7 +488,7 @@ const CrowdPredictionSection = () => {
                   </div>
                 </div>
               ) : isCameraActive ? (
-                <div className="relative flex-1 min-h-[380px] sm:min-h-[500px] bg-black">
+                <div className="relative flex-1 min-h-[320px] h-[clamp(20rem,56dvh,32rem)] sm:min-h-[460px] lg:min-h-[500px] bg-black">
                   <video
                     ref={videoRef}
                     autoPlay
@@ -506,7 +516,7 @@ const CrowdPredictionSection = () => {
                   </div>
                 </div>
               ) : (
-                <div className="relative flex-1 min-h-[380px] sm:min-h-[500px] bg-black">
+                <div className="relative flex-1 min-h-[320px] h-[clamp(20rem,56dvh,32rem)] sm:min-h-[460px] lg:min-h-[500px] bg-black">
                   <div className="absolute inset-0 overflow-auto">
                     <div
                       className="relative"
@@ -651,25 +661,26 @@ const CrowdPredictionSection = () => {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3 tabular-data">
-                  <div className="p-4 rounded-2xl border border-border bg-background/65">
+                  <div className="p-3 sm:p-4 rounded-2xl border border-border bg-background/65">
                     <div className="text-xs text-muted-foreground">
                       Estimated Headcount
                     </div>
-                    <div className="text-3xl font-bold mt-1">
+                    <div className="text-2xl sm:text-3xl font-bold mt-1">
                       {showResults ? analysisResults.totalCount : "—"}
                     </div>
                   </div>
-                  <div className="p-4 rounded-2xl border border-border bg-background/65">
+                  <div className="p-3 sm:p-4 rounded-2xl border border-border bg-background/65">
                     <div className="text-xs text-muted-foreground">
                       Mean detection score
                     </div>
-                    <div className="text-3xl font-bold mt-1">
+                    <div className="text-2xl sm:text-3xl font-bold mt-1">
                       {showResults ? `${analysisResults.confidence}%` : "—"}
                     </div>
                   </div>
                 </div>
               )}
 
+              <details className="space-y-3"><summary className="cursor-pointer py-2 text-sm font-semibold">Detection settings &amp; breakdown</summary>
               {showResults && (
                 <div className="space-y-2 text-sm">
                   <label
@@ -701,13 +712,13 @@ const CrowdPredictionSection = () => {
                 <div className="font-semibold text-muted-foreground text-[11px]">
                   Pipeline Breakdown
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Head candidates</span>
                   <span className="font-semibold">
                     {analysisResults.detectedObjects.length}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">
                     After duplicate removal
                   </span>
@@ -715,7 +726,7 @@ const CrowdPredictionSection = () => {
                     {analysisResults.mergedObjects.length}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Above threshold</span>
                   <span className="font-semibold">
                     {analysisResults.finalObjects.length}
@@ -723,6 +734,7 @@ const CrowdPredictionSection = () => {
                 </div>
               </div>
 
+              </details>
               {showResults && (
                 <form
                   className="grid gap-3 text-sm"
@@ -778,7 +790,7 @@ const CrowdPredictionSection = () => {
                       type="datetime-local"
                       required
                       step="1"
-                      className="block w-full min-w-0 rounded-xl p-3 bg-background"
+                      className="block w-full max-w-full min-w-0 rounded-xl p-3 bg-background"
                       value={captured}
                       onChange={(e) => setCaptured(e.target.value)}
                     />
@@ -792,7 +804,7 @@ const CrowdPredictionSection = () => {
                   </Button>
                 </form>
               )}
-              <div className="flex gap-2">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
                 <Button
                   type="button"
                   variant="outline"

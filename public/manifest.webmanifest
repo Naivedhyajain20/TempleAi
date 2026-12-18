@@ -1,0 +1,9 @@
+{
+  "name": "SomPath Temple Visits",
+  "short_name": "SomPath",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#402d24",
+  "theme_color": "#402d24",
+  "icons": [{"src":"/sompath.svg","sizes":"any","type":"image/svg+xml"}]
+}

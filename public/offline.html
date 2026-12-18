@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SomPath · Offline</title>
+<style>body{font:1rem/1.5 system-ui;background:#291e18;color:#fff9ef;margin:10vh auto;padding:1rem;text-align:center;max-width:26rem}img{max-width:100%;border-radius:1rem}a,button{color:#ffbc7b;padding:1rem;background:none;border:0;font:inherit}</style>
+<h1>SomPath is offline</h1><p id="status">Reconnect to check your place in the queue.</p><img id="qr" alt="Saved pass" hidden>
+<p><a href="/">Retry</a><button hidden id="clear">Remove saved pass</button></p>
+<script>
+const saved=JSON.parse(localStorage.getItem('sompath.offline')||'null')
+if(saved&&saved.expires>Date.now()&&saved.image.startsWith('data:image/png;base64,')){
+ const image=document.querySelector('#qr'),button=document.querySelector('#clear')
+ document.querySelector('#status').textContent='Saved demo pass #'+saved.number+'. Status may have changed. Reconnect to confirm.'
+ image.src=saved.image; image.hidden=false;button.hidden=false
+ button.onclick=()=>{localStorage.removeItem('sompath.offline');location.reload()}
+}
+</script></html>

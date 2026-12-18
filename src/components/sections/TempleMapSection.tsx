@@ -1,3 +1,4 @@
+import { revealPreview } from "@/lib/revealPreview";
 import { useState, useEffect, useMemo } from "react";
 import {
   Map,
@@ -50,6 +51,12 @@ function MapViewportController({
       animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
   }, [lat, lng, zoom, map]);
+  useEffect(() => {
+    const el = map.getContainer();
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [map]);
   return null;
 }
 
@@ -160,8 +167,8 @@ const TempleMapSection = () => {
   const toolbar = (
     <div
       className={cn(
-        "sticky top-[78px] z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm",
-        portalMode === "admin" && "lg:top-3",
+        "map-toolbar sticky top-[78px] z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm",
+        portalMode === "admin" && "xl:top-3",
       )}
     >
       <div
@@ -236,7 +243,7 @@ const TempleMapSection = () => {
           dashboard
           selectedHotspotId={selectedFacilityId}
           onSelectHotspot={(p) => setSelectedFacilityId(p?.id ?? null)}
-          className="h-[calc(100dvh-168px)] min-h-[490px]"
+          className="h-[clamp(29rem,68dvh,46rem)] sm:h-[clamp(23rem,72dvh,52rem)]"
         />
       ) : (
         <div className="space-y-4">
@@ -319,14 +326,14 @@ const TempleMapSection = () => {
                   </Button>
                 </div>
               ) : (
-                <div className="max-h-36 lg:max-h-none lg:flex-1 overflow-y-auto space-y-1.5 pr-1">
+                <div className="max-h-56 sm:max-h-64 lg:max-h-none lg:flex-1 overflow-y-auto space-y-1.5 pr-1">
                   {filteredFacilities.map((facility) => {
                     const selected = facility.id === activeFacilityId;
                     return (
                       <button
                         key={facility.id}
                         type="button"
-                        onClick={() => handleSelectFacility(facility.id)}
+                        onClick={() => { handleSelectFacility(facility.id); revealPreview("facility-map"); }}
                         className={cn(
                           "w-full text-left p-3 rounded-xl border transition-colors cursor-pointer",
                           selected
@@ -358,7 +365,7 @@ const TempleMapSection = () => {
                 </div>
               )}
             </div>
-            <div className="relative isolate z-0 min-w-0 overflow-hidden rounded-2xl border border-border h-[460px] lg:h-[640px]">
+            <div id="facility-map" className="scroll-mt-56 relative isolate z-0 min-w-0 overflow-hidden rounded-2xl border border-border h-[clamp(18rem,60dvh,32rem)] lg:h-[640px]">
               {tileError ? (
                 <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-muted/40">
                   <AlertCircle

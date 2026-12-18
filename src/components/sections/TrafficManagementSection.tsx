@@ -1,3 +1,5 @@
+import { useSimulation } from "../twin/useSimulation";
+import { nextDeparture } from "../twin/observations";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CarFront, Bus, Footprints, MapPin, ArrowRight } from "lucide-react";
@@ -12,21 +14,18 @@ type TravelMode = "car" | "shuttle" | "walking";
 const PARKING_ZONES = [
   {
     name: "Zone A · North Pilgrim Lot",
-    occupied: 158,
     capacity: 500,
     walkTime: "6 min walk to North Gate",
     note: "Cars, SUVs & family vans",
   },
   {
     name: "Zone B · East Two-Wheeler Bay",
-    occupied: 60,
     capacity: 240,
     walkTime: "3 min walk to East Gate",
     note: "Two-wheelers & cycles",
   },
   {
     name: "Zone C · Senior & Priority Drop",
-    occupied: 42,
     capacity: 60,
     walkTime: "2 min step-free ramp to South Gate",
     note: "Wheelchair & senior drop-off",
@@ -37,18 +36,21 @@ const SHUTTLE_ROUTES = [
   {
     route: "Somnath Railway Station Loop",
     pickup: "Station Forecourt Bay 2",
+    schedule: [330, 1290, 15] as const,
     cadence: "Every 15 mins (05:30 AM – 09:30 PM)",
     dropoff: "North Gate Shuttle Plaza",
   },
   {
     route: "Veraval Bus Stand Express",
     pickup: "Platform 4 Pilgrim Stand",
+    schedule: [360, 1260, 20] as const,
     cadence: "Every 20 mins (06:00 AM – 09:00 PM)",
     dropoff: "East Gate Promenade",
   },
   {
     route: "Overflow Lot Electric Cart",
     pickup: "Zone A North Parking",
+    schedule: [0, 1439, 5] as const,
     cadence: "Continuous 5-min loop",
     dropoff: "South Gate Accessibility Desk",
   },
@@ -71,6 +73,8 @@ const WALKING_CORRIDORS = [
 
 const TrafficManagementSection = () => {
   const { navigateToSection } = useSomPath();
+  const { parking } = useSimulation();
+  const now = Date.now();
   const [mode, setMode] = useState<TravelMode>("car");
 
   return (
@@ -83,7 +87,7 @@ const TrafficManagementSection = () => {
                 <CarFront className="w-5 h-5" />
               </span>
               <Badge variant="outline" className="text-xs font-semibold">
-                Sample Arrival Estimates
+                Sample arrival estimates · updates every 15s
               </Badge>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
@@ -97,7 +101,7 @@ const TrafficManagementSection = () => {
 
           {/* Clear Glass Segmented Control with Gliding Pill */}
           <div
-            className="liquid-glass-clear rounded-2xl p-1 inline-flex items-center gap-1 self-start md:self-auto"
+            className="liquid-glass-clear rounded-2xl p-1 grid grid-cols-3 sm:flex items-center gap-1 w-full sm:w-auto self-start md:self-auto"
             role="tablist"
             aria-label="Arrival travel mode"
           >
@@ -118,7 +122,7 @@ const TrafficManagementSection = () => {
                   aria-selected={active}
                   onClick={() => setMode(item.id)}
                   className={cn(
-                    "relative px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer",
+                    "relative px-1 sm:px-4 py-2 rounded-xl text-xs font-semibold flex flex-col sm:flex-row justify-center items-center gap-1 sm:gap-2 transition-colors cursor-pointer",
                     active ? "text-primary-foreground" : "text-foreground/75 hover:text-foreground",
                   )}
                 >
@@ -148,8 +152,8 @@ const TrafficManagementSection = () => {
           >
         {mode === "car" && (
           <div className="grid md:grid-cols-3 gap-5">
-            {PARKING_ZONES.map((zone) => {
-              const available = zone.capacity - zone.occupied;
+            {PARKING_ZONES.map((zone, index) => {
+              const available = zone.capacity - parking[index];
               const availablePct = Math.round((available / zone.capacity) * 100);
               const isTight = availablePct < 35;
               return (
@@ -223,6 +227,7 @@ const TrafficManagementSection = () => {
                   <div className="p-2.5 rounded-xl bg-muted/60">
                     <dt className="text-muted-foreground">Departure Schedule (Sample)</dt>
                     <dd className="font-semibold mt-0.5 tabular-data">{shuttle.cadence}</dd>
+                    <dd className="text-primary mt-1">Next departure · {nextDeparture(now, shuttle.schedule)}</dd>
                   </div>
                   <div className="p-2.5 rounded-xl bg-muted/60">
                     <dt className="text-muted-foreground">Drop-off</dt>
@@ -242,7 +247,7 @@ const TrafficManagementSection = () => {
                 className="liquid-glass-dense rounded-3xl p-6 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-bold text-lg">{corridor.name}</h3>
                     <Badge variant="outline" className="tabular-data">
                       {corridor.distance}

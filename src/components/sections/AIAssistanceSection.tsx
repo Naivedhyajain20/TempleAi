@@ -232,7 +232,7 @@ const AIAssistanceSection = () => {
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           {/* Apple Messages Style Conversation Sheet */}
           <div className="lg:col-span-8 liquid-glass-frosted rounded-3xl overflow-hidden flex flex-col min-h-[500px] max-h-[640px]">
-            <div className="px-5 py-4 border-b border-border/70 liquid-glass-clear flex items-center justify-between text-xs">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/70 liquid-glass-clear flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center text-primary font-bold">
                   ॐ
@@ -323,7 +323,7 @@ const AIAssistanceSection = () => {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Ask about darshan timings, parking, facilities, or step-free access..."
                   aria-label="Ask the Temple Guide"
-                  className="flex-1 bg-transparent text-sm py-2 outline-none placeholder:text-muted-foreground"
+                  className="min-w-0 flex-1 bg-transparent text-sm py-2 outline-none placeholder:text-muted-foreground"
                 />
                 {isSpeechSupported && (
                   <Button
@@ -350,7 +350,7 @@ const AIAssistanceSection = () => {
 
           {/* Starter Questions & Quick Section Links */}
           <div className="lg:col-span-4 space-y-4 min-w-0">
-            {guidePlace && <Temple3D selectedHotspotId={guidePlace} onSelectHotspot={p=>setGuidePlace(p?.id??null)} className="h-[430px]" />}
+            {guidePlace && <Temple3D selectedHotspotId={guidePlace} onSelectHotspot={p=>setGuidePlace(p?.id??null)} className="h-[280px] sm:h-[360px] lg:h-[430px]" />}
             <div className="liquid-glass-dense rounded-3xl p-5 space-y-3">
               <h3 className="text-sm font-bold">Popular Visitor Questions</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">

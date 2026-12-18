@@ -1,0 +1,33 @@
+[
+ {
+  "mode": "redesign",
+  "scope": "site",
+  "depth": "full",
+  "shape": "panorama",
+  "theme": "brand",
+  "axes": [
+   "warm",
+   "glass"
+  ],
+  "hero": "Settled",
+  "nav": "fixed",
+  "footer": "credit",
+  "imagery": "supplied",
+  "photos": [
+   "temple-hero.jpg"
+  ],
+  "entry": "visitor",
+  "fingerprint": "sompath-sunset",
+  "sections": [
+   "courtyard",
+   "stories",
+   "showcase",
+   "explorer",
+   "accounts"
+  ],
+  "signature": "courtyard and four shortcuts",
+  "waived": [],
+  "prompt": "SomPath redesign keeping content and functionality",
+  "date": "2026-12-15"
+ }
+]

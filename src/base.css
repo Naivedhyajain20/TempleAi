@@ -30,12 +30,8 @@ h3 {
   letter-spacing: -0.05em;
   white-space: nowrap;
 }
-.mast .wordmark [aria-hidden] {
-  font: 1em/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-  letter-spacing: normal;
-}
 .mast .brand-name {
-  background: linear-gradient(105deg, #ff7512, #e73320);
+  background: var(--brand-fill);
   background-clip: text;
   color: transparent;
 }
@@ -55,6 +51,7 @@ h3 {
   color: var(--night);
 }
 .courtyard {
+  container-type: inline-size;
   position: relative;
   isolation: isolate;
   background: var(--night);
@@ -73,14 +70,7 @@ h3 {
   content: "";
   z-index: -1;
   background:
-    linear-gradient(
-      180deg,
-      #070d1c55,
-      #08060910 18%,
-      #03050b8c 48%,
-      #04060ad9
-    ),
-    linear-gradient(100deg, #ed711d6b, #210f0b57 36%, #020711dc 88%);
+    var(--courtyard-light);
 }
 .approach {
   min-height: clamp(710px, 100svh, 980px);
@@ -99,14 +89,14 @@ h3 {
   position: absolute;
   top: 0;
   left: 50%;
-  transform: translate(-50%, -65%);
-  width: min(100vw, 1500px);
+  transform: translate(-50%, -73%);
+  width: 100cqw;
   z-index: -1;
   pointer-events: none;
   user-select: none;
 }
 .courtyard-wordmark text {
-  font: 900 250px Arial, sans-serif;
+  font: 900 247px Arial, sans-serif;
   letter-spacing: -15px;
 }
 .pilgrimage-badge {
@@ -114,32 +104,31 @@ h3 {
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-xs);
   padding: 9px 15px;
-  border: 1px solid #ff892e55;
-  background: #47210a5c;
+  border: 1px solid var(--badge-stroke);
+  background: var(--badge-surface);
   backdrop-filter: blur(4px);
   border-radius: 99px;
-  color: #ff9a46;
+  color: var(--badge-ink);
   font:
     700 clamp(0.72rem, 1.22vw, 0.95rem)/1.3 "DM Sans",
     sans-serif;
 }
-.invitation h1 {
+.hero-title {
   position: relative;
-  isolation: isolate;
-  margin-top: clamp(18px, 3vw, 45px);
+  margin-top: clamp(18px, 2vw, 34px);
+}
+.invitation h1 {
   font:
     800 clamp(2rem, 6.45vw, 6rem)/1.02 "Plus Jakarta Sans",
     Arial,
     sans-serif;
   letter-spacing: -0.055em;
-  color: white;
+  color: var(--ivory);
 }
 .invitation h1 span {
-  background: linear-gradient(100deg, #ff801a, #ef4821 64%, #ea3028);
-  background-clip: text;
-  color: transparent;
+  color: #ff771e;
 }
 .invitation p {
   font-size: clamp(1rem, 1.35vw, 1.25rem);
@@ -200,13 +189,56 @@ h3 {
 .actions button:hover {
   filter: brightness(1.16);
 }
+@media (min-width: 961px) {
+  .approach {
+    padding: 96px 0 clamp(30px, 3vw, 56px);
+    min-height: max(100svh, 54vw);
+    padding-bottom: 3.1vw;
+  }
+  .invitation {
+    padding: max(1.5rem, 11.7vw - 96px) 0 3.85vw;
+  }
+  .invitation h1 {
+    font-size: 6.25vw;
+    line-height: 1.035;
+    letter-spacing: -.068em;
+  }
+  .invitation p {
+    max-width: 48vw;
+    margin: 1.2vw auto 2.35vw;
+    font-size: max(1rem, 1.36vw);
+  }
+  .pilgrimage .mast, .approach { width: 88.5%; }
+  .mast .wordmark { font-size: 2.15vw; }
+  .actions button {
+    min-height: max(48px, 3.6vw);
+    min-width: 13vw;
+    font-size: max(.9rem, 1.04vw);
+  }
+  .paths { padding-block: max(18px, 1.65vw); }
+}
 @media (max-width: 960px) {
   .paths {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 0;
+    gap: var(--space-md) 0;
   }
   .path:nth-child(3) {
-    border: 0;
+    border-left: 0;
+  }
+  .path:nth-child(n + 3) {
+    border-top: 1px solid var(--light-line);
+    padding-top: var(--space-sm);
+  }
+}
+@media (max-width: 359px) {
+  .paths {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+  }
+  .path + .path {
+    border-left: 0;
+    border-top: 1px solid var(--light-line);
+    padding-top: var(--space-sm);
   }
 }
 @media (max-width: 680px) {
@@ -214,10 +246,10 @@ h3 {
     --frame: 90%;
   }
   .pilgrimage .mast {
-    height: 76px;
+    height: 68px;
   }
   .mast .wordmark {
-    font-size: clamp(1rem, 5.6vw, 1.6rem);
+    font-size: clamp(1rem, 5.2vw, 1.45rem);
   }
   .mast button:not([aria-label]) {
     padding-inline: var(--space-xs);
@@ -227,28 +259,38 @@ h3 {
     display: none;
   }
   .approach {
-    padding: 80px 0 20px;
+    padding: 72px 0 18px;
     min-height: 100svh;
   }
   .invitation {
-    padding: 36px 0 var(--gap-columns);
+    padding: max(24px, 13.6vw - 22px) 0 18px;
   }
+  .hero-title { margin-top: 16px; }
   .courtyard-wordmark {
-    top: max(-16px, -3.6vw);
+    width: 96cqw;
+    transform: translate(-50%, -78%);
   }
   .invitation h1 {
-    font-size: clamp(1.65rem, 8.7vw, 3.8rem);
+    font-size: clamp(1.65rem, 8.2vw, 3.2rem);
     text-wrap: balance;
   }
   .pilgrimage-badge {
-    padding: 8px 10px;
+    padding: var(--space-2xs) 10px;
     gap: 5px;
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+  .pilgrimage-badge svg {
+    width: 12px;
+    height: 12px;
   }
   .invitation p {
-    margin: 20px auto;
+    font-size: clamp(0.875rem, 3.6vw, 1rem);
+    margin: var(--space-sm) auto var(--space-md);
   }
   .actions button {
-    min-height: 46px;
+    min-height: 44px;
+    font-size: 0.875rem;
   }
   .path {
     flex-direction: column;
@@ -263,15 +305,14 @@ h3 {
     font-size: 0.76rem;
   }
   .paths {
-    padding: var(--space-md) 0;
+    padding: var(--space-sm) 0;
   }
   .courtyard > img {
     object-position: 62% center;
   }
   .courtyard:after {
     background:
-      linear-gradient(180deg, #0a091155, #06071099 42%, #060710cd),
-      linear-gradient(105deg, #ef760f4d, #04081a70 85%);
+      var(--courtyard-mobile);
   }
 }
 .pilgrimage .mast[data-scrolled="true"] {
@@ -281,7 +322,7 @@ h3 {
   top: 10px;
   border-radius: 36px;
 }
-.pilgrimage main > section:not(.courtyard) {
+.pilgrimage main > section:not(.courtyard, .darshan-close) {
   width: var(--frame);
   max-width: 1330px;
   padding: clamp(52px, 7vw, 104px) 0;
@@ -325,9 +366,75 @@ h3 {
   border: none;
   backdrop-filter: none;
 }
-.pilgrimage footer {
-  padding: 36px 6%;
-  font-size: var(--text-sm);
+.darshan-close,
+.pilgrimage .dusk-credit {
+  background: #151110;
+  color: var(--ivory);
+}
+.darshan-close {
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(56px, 6vw, 104px) clamp(40px, 4vw, 72px);
+  text-align: center;
+}
+.darshan-close h2 {
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+.darshan-close img {
+  position: relative;
+  z-index: -1;
+  width: 100%;
+  height: clamp(260px, 33.333vw, 760px);
+  object-fit: cover;
+  object-position: 52% center;
+  margin-block: max(-60px, -3.4vw) max(-42px, -2.5vw);
+  mask-image: linear-gradient(transparent, black 21% 78%, transparent);
+}
+.closing-actions,
+.pilgrimage .dusk-credit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-inline: 5%;
+}
+.closing-actions button:first-child {
+  background: var(--sun);
+  color: #25150b;
+}
+.closing-actions button:last-child {
+  background: #fff5e709;
+  border-color: #ffe1be59;
+  color: var(--ivory);
+}
+.closing-actions button:hover {
+  filter: brightness(1.12);
+  border-color: var(--sun);
+}
+.pilgrimage .dusk-credit {
+  justify-content: space-between;
+  border-top: 1px solid #ffdfbd24;
+  padding-block: 26px;
+  font-size: .8125rem;
+  color: #c6b6a8;
+}
+.dusk-credit strong {
+  color: var(--ivory);
+  letter-spacing: .05em;
+}
+@media (max-width: 760px) {
+  .pilgrimage .dusk-credit {
+    flex-direction: column;
+    text-align: center;
+    gap: 6px;
+  }
+}
+@media (max-width: 480px) {
+  .closing-actions button {
+    width: min(100%, 330px);
+  }
 }
 .pilgrimage .account-access {
   gap: clamp(var(--space-lg), 6vw, var(--space-3xl));
@@ -362,8 +469,23 @@ body :is(.courtyard, .mast) :focus-visible {
   backdrop-filter: none;
   padding: clamp(var(--space-sm), 1.4vw, 20px);
 }
-.operations .campus-stats > div + div {
-  border-left: 1px solid hsl(var(--border));
+@media (max-width: 639px) {
+  .operations .campus-stats > div + div {
+    border-top: 1px solid hsl(var(--border));
+  }
+}
+@media (min-width: 640px) and (max-width: 1279px) {
+  .operations .campus-stats > div:nth-child(even) {
+    border-left: 1px solid hsl(var(--border));
+  }
+  .operations .campus-stats > div:nth-child(n + 3) {
+    border-top: 1px solid hsl(var(--border));
+  }
+}
+@media (min-width: 1280px) {
+  .operations .campus-stats > div + div {
+    border-left: 1px solid hsl(var(--border));
+  }
 }
 .operations .campus-stats .text-3xl {
   font-weight: 500;
@@ -445,4 +567,171 @@ body :is(.courtyard, .mast) :focus-visible {
   .mast button:not([aria-label]) {
     padding-inline: var(--space-xs);
   }
+}
+
+:is(.operations, .devotee, .pilgrimage) :is(.grid > *, form, input, select, textarea, fieldset),
+[role="dialog"] > * {
+  min-width: 0;
+}
+:is(.operations, .devotee, .pilgrimage, [role="dialog"]) :is(p, dd, label, .whitespace-pre-line) {
+  overflow-wrap: anywhere;
+}
+.operations main > div section > .container {
+  max-width: 100%;
+  padding-inline: 0;
+}
+.devotee:has(> button.fixed) main {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+@media (max-width: 767px) {
+  .pilgrimage .showcase-title [role="tablist"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    align-items: stretch;
+  }
+  .showcase-title [role="tab"] {
+    justify-content: center;
+    white-space: normal;
+    padding: var(--space-xs) var(--space-2xs);
+    min-height: 44px;
+  }
+  .showcase-title [role="tab"] svg {
+    flex: none;
+  }
+  .map-toolbar button {
+    padding-inline: var(--space-xs);
+    min-height: 44px;
+    gap: 5px;
+  }
+}
+@media (max-width: 480px) {
+  .pilgrimage .mast,
+  .pilgrimage .mast[data-scrolled="true"] {
+    width: calc(100% - 16px);
+    padding-inline: 6px;
+    gap: var(--space-2xs);
+    height: 60px;
+  }
+  .mast > div {
+    gap: var(--space-2xs);
+    min-width: 0;
+  }
+  .mast button {
+    min-height: 36px;
+    font-size: 0.78rem;
+  }
+  .mast button:not([aria-label]) {
+    padding-inline: var(--space-xs);
+  }
+  .mast .wordmark {
+    font-size: clamp(0.95rem, 5vw, 1.35rem);
+  }
+  .pilgrimage .approach {
+    padding-top: 66px;
+  }
+  .invitation {
+    padding-top: max(22px, 13.6vw - 24px);
+  }
+  .pilgrimage-badge {
+    padding: 3px 9px;
+    font-size: 0.625rem;
+  }
+  .invitation h1 {
+    font-size: 8.2vw;
+  }
+  .operations main section,
+  .devotee main section {
+    padding-block: 1.25rem;
+  }
+  :is(.devotee,.operations) main .rounded-3xl:is(.p-5,.p-6,.p-8) {
+    padding: var(--space-md);
+  }
+  #crowd-prediction .rounded-3xl > .flex-col.p-6 {
+    padding-inline: var(--space-sm);
+  }
+}
+@media (max-width: 359px) {
+  .mast .wordmark {
+    font-size: 0.9rem;
+  }
+  .map-toolbar button {
+    font-size: 0.8rem;
+    padding-inline: var(--space-2xs);
+  }
+}
+@media (max-height: 500px) {
+  .map-toolbar {
+    position: relative;
+    top: auto;
+  }
+  .pilgrimage .mast {
+    height: 60px;
+  }
+  .approach {
+    padding-top: var(--space-2xl);
+  }
+  .invitation {
+    padding-block: 20px;
+  }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  body :is(input:not([type="range"],[type="checkbox"],[type="radio"]),textarea,select) {
+    font-size: 16px;
+  }
+  :is(.devotee,.operations) main :is(button,select,input:not([type="checkbox"],[type="radio"],[type="range"])):not(.twin *, .recharts-wrapper *) {
+    min-height: 44px;
+  }
+}
+
+.mast label:focus-within {
+  outline: 2px solid var(--ivory);
+  outline-offset: 2px;
+}
+@media (max-width: 374px) {
+  .mast button:not([aria-label]) {
+    padding-inline: 5px;
+    font-size: 0.75rem;
+  }
+  .mast .wordmark {
+    font-size: 0.86rem;
+  }
+}
+
+.visit-grid {
+  display: grid;
+  gap: clamp(var(--space-md), 3vw, 2rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  align-items: start;
+}
+.visit-sheet {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 1.4rem;
+  background: hsl(var(--card) / .94);
+  border: 1px solid hsl(var(--border));
+  padding: clamp(var(--space-md), 3vw, 2rem);
+}
+.visit-sheet > * + * { margin-top: 1.2rem; }
+.visit-sheet strong {font: 500 clamp(2rem,4vw,3rem)/1.2 var(--font-display);}
+.visit-sheet label,.visit-sheet summary {display:block;font-weight:600;font-size:.9rem;}
+.visit-sheet summary {cursor:pointer;list-style:inside;display:list-item;padding-block:.6rem;}
+.visit-sheet :is(input,select) {
+ display:block;width:100%;min-width:0;min-height:44px;
+ background:hsl(var(--background));padding: .6rem .75rem;
+ border:1px solid hsl(var(--border)); border-radius:.8rem;margin-top:.4rem;
+}
+.visit-sheet button {min-height:44px;white-space:normal;height:auto;border-radius:1rem}
+.visit-sheet.pass {border-top:5px solid hsl(var(--primary))}
+.visit-sheet.pass > .flex {border-top:1px dashed hsl(var(--border));padding-top:var(--space-md)}
+@media (prefers-reduced-motion:no-preference) {
+ .visit-sheet button {transition:transform .18s ease,background-color .18s ease}
+ .visit-sheet button:active {transform:scale(.97)}
+}
+
+@media print {
+ body:has(.staff-report) * { visibility:hidden; }
+ body .staff-report,body .staff-report * { visibility:visible; }
+ body .staff-report { position:absolute;top:0;left:0;width:100%;print-color-adjust:exact; }
+ .staff-report button { display:none; }
 }

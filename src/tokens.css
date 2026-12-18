@@ -64,6 +64,21 @@
 }
 
 :root {
+  --brand-fill: linear-gradient(105deg, #ff7512, #e73320);
+  --courtyard-light: linear-gradient(
+      180deg,
+      #070d1c55,
+      #08060910 18%,
+      #03050b8c 48%,
+      #04060ad9
+    ),
+    linear-gradient(100deg, #ed711d6b, #210f0b57 36%, #020711dc 88%);
+  --courtyard-mobile: linear-gradient(180deg, #0a091155, #06071099 42%, #060710cd),
+      linear-gradient(105deg, #ef760f4d, #04081a70 85%);
+  --hero-accent: linear-gradient(100deg, #ff801a, #ef4821 64%, #ea3028);
+  --badge-stroke: #ff892e55;
+  --badge-surface: #47210a5c;
+  --badge-ink: #ff9a46;
   --ivory: #fffaf1;
   --sun: #ffad54;
   --night: #24160f;

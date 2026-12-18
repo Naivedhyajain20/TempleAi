@@ -1,3 +1,4 @@
+import { revealPreview } from "@/lib/revealPreview";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Smartphone, Ticket, Map, HeartHandshake, ArrowRight } from "lucide-react";
@@ -100,7 +101,7 @@ const MobileAppSection = () => {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => { setActiveTab(tab.id); revealPreview("phone-preview"); }}
                     className={cn(
                       "text-left p-4 rounded-2xl border transition-colors",
                       selected
@@ -130,7 +131,7 @@ const MobileAppSection = () => {
           </div>
 
           {/* Right: Interactive Phone Scale Preview */}
-          <div className="lg:col-span-6 flex justify-center">
+          <div id="phone-preview" className="scroll-mt-24 lg:col-span-6 flex justify-center">
             <div className="w-full max-w-[340px] rounded-[2.5rem] p-3 liquid-glass-frosted border-2 border-border shadow-2xl">
               <div className="rounded-[2rem] bg-background border border-border overflow-hidden flex flex-col min-h-[440px] justify-between p-4">
                 {/* Phone Top Notch / Status */}

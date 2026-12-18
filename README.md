@@ -1,14 +1,49 @@
 # SomPath
 
-SomPath demonstrates AI crowd management for temples. Visitors can try a darshan queue, check timings and explore a shared 2D and 3D landmark directory. Staff can review snapshot estimates, compare zones and run local drills.
+SomPath is a local demonstration of temple visits, shared queues and camera-based crowd estimates. Use fictional visitor details and authorized test images only.
 
-## Try it locally
+## Start locally
 
-1. Run `npm ci` and `npm run dev` with the project's Vite environment configured. Open the URL printed by Vite.
-2. Select **Join the queue** and issue a sample pass. Reload to resume it in the same browser. A step takes two minutes. **Step Next Stage** advances the simulation immediately.
-3. For visitor phone testing, use the code shown in the development UI. No SMS is sent. Email login and staff account login require Supabase.
-4. Open **Admin → Open local staff demo → CCTV Analyzer**. The detector and runtime load from the same server as SomPath. Upload an approved JPG, PNG or WebP still covering one zone. Confirm the count, zone and original capture time.
-5. Check **Snapshot history** and **Zone map**. The demo stores up to 200 readings in this browser. No photograph is saved to the database. Open **Safety Alerts** to assign a drill team or acknowledge a scenario in this tab.
+Use Node.js 22.23 or a compatible newer release with `node:sqlite`. The SQLite experimental warning on Node 22 is expected.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [SomPath](http://127.0.0.1:8080/) or the URL printed in the terminal. The same Node process runs the UI and API. No cloud account, SQL setup, API key or SMS provider is needed.
+
+## Demo logins
+
+| Access | Identifier | Password or code |
+| --- | --- | --- |
+| Visitor | Any supported test number, e.g. +91 9000000001 | Enter the six-digit code displayed on screen |
+| Visitor email | Register with your own test address first | Choose a password of 6–128 characters |
+| [Staff](http://127.0.0.1:8080/admin) | `admin@sompath.test` | `SomPath@2026` |
+
+Each new code replaces the previous one and expires after two minutes or five incorrect guesses. Successful use consumes it. No SMS is sent. Anyone who enters a number can see its demo code and access that number’s demo history. Never use this for identity verification or real reservations.
+
+The default staff login is shared for local testing. Set `SOMPATH_ADMIN_EMAIL` and `SOMPATH_ADMIN_PASSWORD` in the server environment to change it. Keep this demo on a trusted machine. The production preview also uses demo authentication.
+
+## Dynamic demo
+
+Each page load starts a new sample scenario. The landing preview, sample map layers, zone counts, parking availability and hourly chart refresh every 15 seconds. Peak and surge cards use the chart values. Shuttle countdowns follow the sample schedule in Indian Standard Time. Different tabs can show different simulated conditions.
+
+Issued passes, queue changes and reviewed counts come from SQLite and stay shared across browsers. Reloading changes the example ticket in the walkthrough without issuing or replacing a real demo pass.
+
+## Two-browser walkthrough
+
+1. In a normal browser window, sign in as a visitor. Join the queue, choose a group name, size and lane, then save the PNG pass.
+2. In a private window, open `/admin` and use the staff credentials. Select **Verify QR photo** and upload the saved PNG or a clear photo. Verification leaves the pass active.
+3. Use **Call next**. The visitor page checks for changes every four seconds while active. **Complete** and **Skip** invalidate the QR. **Pause** stops new entries and calls. Passes are called in issue order, with lane labels for staff. Wait estimates assume two minutes per group ahead.
+4. Publish a visitor notice, review enquiries or check the hourly report. CSV downloads the hourly totals. Use the print dialog for PDF. Drill assignments and acknowledgements are practice records and do not contact responders.
+5. In **CCTV Analyzer**, upload a JPG, PNG or WebP, or connect a permitted device camera. Multiple local cameras can be displayed together on supported devices. Select one frame at a time, review the estimate and confirm the zone and capture time. Compare the latest counts in the dashboard and maps. Direct network CCTV integration is not included.
+
+## Storage and offline use
+
+SQLite stores demo accounts, passes, enquiries, drill records and estimates at `~/.sompath/local.sqlite` by default. Set `SOMPATH_DB` to a writable path outside the project to choose another location. Sessions last 24 hours. Both browsers must use the same server. Existing remote data is not imported.
+
+Run `npm run build` then `npm run preview` to try the installable web app on localhost. The Node API is required, so serving only the dist folder will not support sign-in. On supported browsers, install from the browser menu. **Save pass** downloads a PNG and stores an offline copy for up to a day on that browser. Once the service worker is active, opening the app offline shows the saved copy. Reconnect to confirm status. Sign-out removes the browser copy. Delete downloaded files separately on shared devices.
 
 ## Reviewing large crowds
 
@@ -18,10 +53,13 @@ Each mode runs the [local head detector](public/models/README.md) in a worker on
 
 See [scan evaluation](docs/crowd-evaluation.md) for sample errors and limitations. Run the geometry tests on Node 22.6+ with `node --experimental-strip-types --test tests/crowd.test.mjs`.
 
-## Deployment
+## Checks
 
-Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Apply both SQL migrations in order before granting staff access. Assign `app_metadata.role` equal to `admin` through trusted Supabase administration and refresh the account session. Keep privileged keys off the client. The second migration restricts enquiry reads and zone history to staff. Use a staging database to verify visitor denial and staff access before rollout.
-
-Run `npx tsc -p tsconfig.app.json --noEmit` and `npm run build`. Development staff preview and demo codes are disabled in the production build. Configure SPA fallback for direct visits to `/admin`.
+```sh
+npm test
+npx tsc -p tsconfig.app.json --noEmit
+npx tsc -p tsconfig.node.json --noEmit
+npm run build
+```
 
 See the [review and pilot checklist](docs/sompath-audit.md) for operational limits.

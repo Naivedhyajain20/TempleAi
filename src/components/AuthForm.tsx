@@ -1,9 +1,20 @@
 import { useState, useId } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Mail, Phone, ArrowRight, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
+import {
+  Mail,
+  Phone,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 import { useSomPath } from "@/contexts/SomPathContext";
 import { SPRING_SNAPPY, SECTION_TRANSITION } from "@/lib/motion";
 import { toast } from "sonner";
@@ -14,9 +25,13 @@ interface AuthFormProps {
   onAuthenticated?: () => void;
 }
 
-const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) => {
+const AuthForm: React.FC<AuthFormProps> = ({
+  onAuthenticated,
+  staff = false,
+}) => {
   const layoutScope = useId();
   const {
+    language,
     signInEmail,
     signUpEmail,
     requestPhoneOtp,
@@ -24,7 +39,9 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
     isAuthLoading,
   } = useSomPath();
 
-  const [channel, setChannel] = useState<"phone" | "email">(staff ? "email" : "phone");
+  const [channel, setChannel] = useState<"phone" | "email">(
+    staff ? "email" : "phone",
+  );
   const [mode, setMode] = useState<"login" | "signup">("login");
 
   const [fullName, setFullName] = useState("");
@@ -36,7 +53,10 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
   const [otpStep, setOtpStep] = useState<"request" | "verify">("request");
   const [otpCode, setOtpCode] = useState("");
   const [demoHint, setDemoHint] = useState<string | null>(null);
-  const [formNotice, setFormNotice] = useState<{ type: "error" | "success"; text: string } | null>(null);
+  const [formNotice, setFormNotice] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,15 +64,24 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setFormNotice({ type: "error", text: "Please enter a valid email address." });
+      setFormNotice({
+        type: "error",
+        text: "Please enter a valid email address.",
+      });
       return;
     }
     if (password.length < 6) {
-      setFormNotice({ type: "error", text: "Password must be at least 6 characters." });
+      setFormNotice({
+        type: "error",
+        text: "Password must be at least 6 characters.",
+      });
       return;
     }
     if (mode === "signup" && !fullName.trim()) {
-      setFormNotice({ type: "error", text: "Please enter your name to create an account." });
+      setFormNotice({
+        type: "error",
+        text: "Please enter your name to create an account.",
+      });
       return;
     }
 
@@ -70,14 +99,6 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
         setFormNotice({ type: "error", text: res.error });
         return;
       }
-      if (res.needsConfirmation) {
-        setFormNotice({
-          type: "success",
-          text: "Verification link sent to your email. Please confirm your inbox, then sign in.",
-        });
-        setMode("login");
-        return;
-      }
       toast.success("Account created and signed in");
       onAuthenticated?.();
     }
@@ -89,11 +110,17 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
     setDemoHint(null);
 
     if (phoneDigits.length < 10) {
-      setFormNotice({ type: "error", text: "Enter a valid 10-digit mobile number." });
+      setFormNotice({
+        type: "error",
+        text: "Enter a valid 10-digit mobile number.",
+      });
       return;
     }
     if (mode === "signup" && !fullName.trim()) {
-      setFormNotice({ type: "error", text: "Please enter your name for your profile." });
+      setFormNotice({
+        type: "error",
+        text: "Please enter your name for your profile.",
+      });
       return;
     }
 
@@ -101,10 +128,15 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
     const res = await requestPhoneOtp(fullPhone);
     if (res.demoCode) {
       setDemoHint(res.demoCode);
+      setOtpCode("");
       setOtpStep("verify");
       setFormNotice({
         type: "success",
-        text: `Local demo code ${res.demoCode}. No SMS was sent.`,
+        text: [
+          "Demo only. Expires in 2 minutes. No SMS sent.",
+          "डेमो कोड 2 मिनट के लिए मान्य है। SMS नहीं भेजा गया।",
+          "ડેમો કોડ 2 મિનિટ માટે માન્ય છે. SMS મોકલ્યો નથી.",
+        ][language],
       });
       return;
     }
@@ -113,7 +145,10 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
       return;
     }
     setOtpStep("verify");
-    setFormNotice({ type: "success", text: `6-digit verification code sent to ${fullPhone}.` });
+    setFormNotice({
+      type: "success",
+      text: `6-digit verification code sent to ${fullPhone}.`,
+    });
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
@@ -130,23 +165,51 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
       setFormNotice({ type: "error", text: res.error });
       return;
     }
-    toast.success(demoHint ? "Local demo started" : "Phone verified · Welcome to SomPath");
+    toast.success(
+      demoHint ? "Local demo started" : "Phone verified · Welcome to SomPath",
+    );
     onAuthenticated?.();
   };
 
   return (
-    <div className="liquid-glass-dense rounded-3xl p-6 space-y-5 text-foreground">
-      <div>
+    <div className="liquid-glass-dense rounded-3xl p-4 sm:p-6 space-y-5 text-foreground">
+      <div className="pr-8">
         <h2 className="text-xl font-bold tracking-tight">
-          {staff ? "Staff sign in" : mode === "login" ? "Sign in to SomPath" : "Create your SomPath account"}
+          {staff
+            ? ["Staff sign in", "स्टाफ लॉगिन", "સ્ટાફ લૉગિન"][language]
+            : mode === "login"
+              ? [
+                  "Sign in to SomPath",
+                  "SomPath में लॉगिन करें",
+                  "SomPath માં લૉગિન કરો",
+                ][language]
+              : [
+                  "Create your SomPath account",
+                  "SomPath खाता बनाएँ",
+                  "SomPath ખાતું બનાવો",
+                ][language]}
         </h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          {staff ? "Use your assigned temple operations account." : "Sign in or register by phone or email."}
+          {staff
+            ? [
+                "Use your assigned temple operations account.",
+                "अपने स्टाफ खाते का उपयोग करें।",
+                "તમારા સ્ટાફ ખાતાનો ઉપયોગ કરો.",
+              ][language]
+            : [
+                "Sign in or register by phone or email.",
+                "फ़ोन या ईमेल से लॉगिन करें।",
+                "ફોન અથવા ઈમેલથી લૉગિન કરો.",
+              ][language]}
         </p>
       </div>
 
       {/* Login / Signup Switch */}
-      <div className={staff ? "hidden" : "grid grid-cols-2 border-b border-border text-sm"}>
+      <div
+        className={
+          staff ? "hidden" : "grid grid-cols-2 border-b border-border text-sm"
+        }
+      >
         {(["login", "signup"] as const).map((tab) => {
           const active = mode === tab;
           return (
@@ -155,14 +218,21 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
               type="button"
               onClick={() => {
                 setMode(tab);
+                setOtpStep("request");
+                setDemoHint(null);
+                setOtpCode("");
                 setFormNotice(null);
               }}
               className={cn(
                 "relative pb-2.5 font-semibold transition-colors cursor-pointer",
-                active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                active
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {tab === "login" ? "Log In" : "Sign Up"}
+              {tab === "login"
+                ? ["Log In", "लॉगिन", "લૉગિન"][language]
+                : ["Sign Up", "खाता बनाएं", "ખાતું બનાવો"][language]}
               {active && (
                 <motion.span
                   layoutId={`auth-mode-bar-${layoutScope}`}
@@ -177,7 +247,11 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
 
       {/* Gliding Phone OTP / Email Method Switch */}
       <div
-        className="liquid-glass-clear rounded-xl p-1 grid grid-cols-2 gap-1 text-xs"
+        className={
+          staff
+            ? "hidden"
+            : "liquid-glass-clear rounded-xl p-1 grid grid-cols-2 gap-1 text-xs"
+        }
         role="tablist"
         aria-label="Authentication method"
       >
@@ -191,7 +265,9 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
           }}
           className={cn(
             "relative flex items-center justify-center gap-2 py-2 rounded-lg font-semibold transition-colors cursor-pointer",
-            channel === "phone" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            channel === "phone"
+              ? "text-primary-foreground"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           {channel === "phone" && (
@@ -203,7 +279,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
           )}
           <span className="relative z-10 inline-flex items-center gap-1.5">
             <Phone className="w-3.5 h-3.5" aria-hidden="true" />
-            Phone Number
+            {["Phone Number", "फ़ोन", "ફોન"][language]}
           </span>
         </button>
         <button
@@ -216,7 +292,9 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
           }}
           className={cn(
             "relative flex items-center justify-center gap-2 py-2 rounded-lg font-semibold transition-colors cursor-pointer",
-            channel === "email" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            channel === "email"
+              ? "text-primary-foreground"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           {channel === "email" && (
@@ -228,7 +306,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
           )}
           <span className="relative z-10 inline-flex items-center gap-1.5">
             <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-            Email Address
+            {["Email Address", "ईमेल", "ઈમેલ"][language]}
           </span>
         </button>
       </div>
@@ -268,8 +346,11 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
             >
               {mode === "signup" && (
                 <div>
-                  <label htmlFor="phone-fullname" className="text-xs font-medium block mb-1.5">
-                    Full Name
+                  <label
+                    htmlFor="phone-fullname"
+                    className="text-xs font-medium block mb-1.5"
+                  >
+                    {["Full Name", "पूरा नाम", "પૂરું નામ"][language]}
                   </label>
                   <Input
                     id="phone-fullname"
@@ -283,10 +364,13 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
               )}
 
               <div>
-                <label htmlFor="phone-number-input" className="text-xs font-medium block mb-1.5">
-                  Mobile Number
+                <label
+                  htmlFor="phone-number-input"
+                  className="text-xs font-medium block mb-1.5"
+                >
+                  {["Mobile Number", "मोबाइल नंबर", "મોબાઇલ નંબર"][language]}
                 </label>
-                <div className="flex gap-2">
+                <div className="flex flex-col min-[360px]:flex-row gap-2">
                   <select
                     aria-label="Country code"
                     value={countryCode}
@@ -303,22 +387,39 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
                     inputMode="numeric"
                     placeholder="10-digit mobile number"
                     value={phoneDigits}
-                    onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    onChange={(e) =>
+                      setPhoneDigits(
+                        e.target.value.replace(/\D/g, "").slice(0, 10),
+                      )
+                    }
                     className="bg-background/80 tabular-data"
                   />
                 </div>
               </div>
 
-              <Button type="submit" disabled={isAuthLoading} className="w-full h-11 font-semibold cursor-pointer">
+              <Button
+                type="submit"
+                disabled={isAuthLoading}
+                className="w-full h-11 font-semibold cursor-pointer"
+              >
                 {isAuthLoading ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                    <Loader2
+                      className="w-4 h-4 mr-2 animate-spin"
+                      aria-hidden="true"
+                    />
                     Sending OTP...
                   </>
                 ) : (
                   <>
                     <KeyRound className="w-4 h-4 mr-2" aria-hidden="true" />
-                    {mode === "login" ? "Send Login OTP" : "Send Verification OTP"}
+                    {mode === "login"
+                      ? ["Send Login OTP", "लॉगिन कोड पाएँ", "લૉગિન કોડ મેળવો"][
+                          language
+                        ]
+                      : ["Send Verification OTP", "कोड पाएँ", "કોડ મેળવો"][
+                          language
+                        ]}
                   </>
                 )}
               </Button>
@@ -335,21 +436,38 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
             >
               <div className="space-y-1">
                 <div className="text-xs font-medium">
-                  Enter 6-digit OTP for{" "}
+                  {
+                    [
+                      "Enter 6-digit OTP for",
+                      "छह अंकों का कोड दर्ज करें",
+                      "છ અંકનો કોડ દાખલ કરો",
+                    ][language]
+                  }{" "}
                   <span className="tabular-data font-semibold">
                     {countryCode} {phoneDigits}
                   </span>
                 </div>
                 {demoHint && (
                   <div className="text-xs text-muted-foreground">
-                    Demo verification code:{" "}
-                    <span className="font-mono font-bold text-foreground">{demoHint}</span>
+                    {
+                      ["Demo verification code:", "डेमो कोड", "ડેમો કોડ"][
+                        language
+                      ]
+                    }{" "}
+                    <span className="font-mono font-bold text-foreground">
+                      {demoHint}
+                    </span>
                   </div>
                 )}
               </div>
 
               <div className="flex justify-center py-1">
-                <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode}>
+                <InputOTP
+                  aria-label="One-time code"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={setOtpCode}
+                >
                   <InputOTPGroup>
                     <InputOTPSlot index={0} />
                     <InputOTPSlot index={1} />
@@ -361,7 +479,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
                 </InputOTP>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col min-[360px]:flex-row gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -371,13 +489,25 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
                   }}
                   className="flex-1 cursor-pointer"
                 >
-                  Change Number
+                  {["Change number", "नंबर बदलें", "નંબર બદલો"][language]}
                 </Button>
-                <Button type="submit" disabled={isAuthLoading} className="flex-1 font-semibold cursor-pointer">
+                <Button
+                  type="submit"
+                  disabled={isAuthLoading}
+                  className="flex-1 font-semibold cursor-pointer"
+                >
                   <CheckCircle2 className="w-4 h-4 mr-2" aria-hidden="true" />
-                  Verify
+                  {["Verify", "पुष्टि करें", "ચકાસો"][language]}
                 </Button>
               </div>
+              <button
+                type="button"
+                className="w-full py-2 text-sm underline"
+                disabled={isAuthLoading}
+                onClick={handleRequestOtp}
+              >
+                {["Resend code", "नया कोड पाएँ", "નવો કોડ મેળવો"][language]}
+              </button>
             </motion.form>
           )
         ) : (
@@ -392,8 +522,11 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
           >
             {mode === "signup" && (
               <div>
-                <label htmlFor="email-fullname" className="text-xs font-medium block mb-1.5">
-                  Full Name
+                <label
+                  htmlFor="email-fullname"
+                  className="text-xs font-medium block mb-1.5"
+                >
+                  {["Full Name", "पूरा नाम", "પૂરું નામ"][language]}
                 </label>
                 <Input
                   id="email-fullname"
@@ -406,8 +539,11 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
               </div>
             )}
             <div>
-              <label htmlFor="email-address-input" className="text-xs font-medium block mb-1.5">
-                Email Address
+              <label
+                htmlFor="email-address-input"
+                className="text-xs font-medium block mb-1.5"
+              >
+                {["Email Address", "ईमेल", "ઈમેલ"][language]}
               </label>
               <Input
                 id="email-address-input"
@@ -419,11 +555,17 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
               />
             </div>
             <div>
-              <label htmlFor="email-password-input" className="text-xs font-medium block mb-1.5">
-                Password
+              <label
+                htmlFor="email-password-input"
+                className="text-xs font-medium block mb-1.5"
+              >
+                {["Password", "पासवर्ड", "પાસવર્ડ"][language]}
               </label>
               <Input
-                id="email-password-input" autoComplete={mode === "login" ? "current-password" : "new-password"}
+                id="email-password-input"
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
                 type="password"
                 placeholder="Minimum 6 characters"
                 value={password}
@@ -431,15 +573,30 @@ const AuthForm: React.FC<AuthFormProps> = ({ onAuthenticated, staff = false }) =
                 className="bg-background/80"
               />
             </div>
-            <Button type="submit" disabled={isAuthLoading} className="w-full h-11 font-semibold cursor-pointer">
+            <Button
+              type="submit"
+              disabled={isAuthLoading}
+              className="w-full h-11 font-semibold cursor-pointer"
+            >
               {isAuthLoading ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="w-4 h-4 mr-2 animate-spin"
+                    aria-hidden="true"
+                  />
                   Please wait...
                 </>
               ) : (
                 <>
-                  {mode === "login" ? "Sign In with Email" : "Create Account with Email"}
+                  {mode === "login"
+                    ? ["Sign In with Email", "ईमेल से लॉगिन", "ઈમેલથી લૉગિન"][
+                        language
+                      ]
+                    : [
+                        "Create Account with Email",
+                        "ईमेल से खाता बनाएँ",
+                        "ઈમેલથી ખાતું બનાવો",
+                      ][language]}
                   <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
                 </>
               )}

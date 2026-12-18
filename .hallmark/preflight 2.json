@@ -1,0 +1,1 @@
+{"routes": ["/", "/admin", "*"], "source": ["src/App.tsx:23", "index.html:16", "src/index.css:10"], "preserve": "Content, handlers, images and portal modes", "direction": "Warm courtyard, restrained glass, serif headlines"}
