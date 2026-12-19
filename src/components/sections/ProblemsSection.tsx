@@ -266,7 +266,7 @@ const ProblemsSection = () => {
 
           <div className="lg:col-span-7 relative rounded-3xl overflow-hidden border border-border min-h-[420px] flex flex-col justify-end">
             <img
-              src={templeHero}
+              src={templeHero.src}
               alt="Temple courtyard atmosphere"
               className="absolute inset-0 w-full h-full object-cover"
             />

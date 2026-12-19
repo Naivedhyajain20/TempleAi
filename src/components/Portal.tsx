@@ -336,7 +336,7 @@ const Index = () => {
       {/* Luminous Layered Temple + 3D Refraction Backdrop */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         <img
-          src={templeHero}
+          src={templeHero.src}
           alt=""
           aria-hidden="true"
           className="w-full h-full object-cover opacity-[0.14] dark:opacity-[0.18] scale-105 blur-[2px]"

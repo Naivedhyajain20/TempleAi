@@ -32,8 +32,7 @@ function matches(value, expected) {
     timingSafeEqual(digest(value), digest(expected))
   );
 }
-function credentials() {
-  const production = process.env.NODE_ENV === "production";
+function credentials(production) {
   const username =
     process.env.SOMPATH_ADMIN_USERNAME?.trim().toLowerCase() ||
     (production ? "" : "admin");
@@ -90,8 +89,12 @@ function localPath() {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return join(dir, "local.sqlite");
 }
-export function createApi(path = localPath(), now = Date.now) {
-  const { production, username, password, pins, sessionHash } = credentials();
+export function createApi(path = localPath(), now = Date.now, secure = process.env.NODE_ENV === "production") {
+  const { production, username, password, pins, sessionHash } = credentials(secure);
+  const publicOrigin = process.env.SOMPATH_PUBLIC_ORIGIN?.trim();
+  if (publicOrigin && (!publicOrigin.startsWith("https://") ||
+      new URL(publicOrigin).origin !== publicOrigin))
+    throw Error("SOMPATH_PUBLIC_ORIGIN must be an HTTPS origin without a trailing slash.");
   const db = new DatabaseSync(path);
   db.exec(`
  PRAGMA journal_mode=WAL;
@@ -461,8 +464,17 @@ export function createApi(path = localPath(), now = Date.now) {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (req.method === "GET" && req.url === "/health") {
+        one("SELECT 1 FROM settings LIMIT 1");
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
       if (req.headers.origin)
-        requireThat(new URL(req.headers.origin).host === req.headers.host);
+        requireThat(
+          publicOrigin
+            ? req.headers.origin === publicOrigin
+            : new URL(req.headers.origin).host === req.headers.host,
+        );
       const token =
         req.headers.cookie?.match(/(?:^|; *)sompath=([a-f0-9]+)/)?.[1] || "";
       if (req.method === "GET" && req.url === "/events") {

@@ -1,6 +1,15 @@
 # SomPath
 
-One Node.js process serves the frontend, a SQLite database and server-sent events. Use Node 22.23 or a compatible newer version. The SQLite experimental warning on Node 22 is expected.
+One Node.js process serves the Next.js Pages Router frontend, a SQLite database and server-sent events. Use Node 22.23 or a compatible newer version. The SQLite experimental warning on Node 22 is expected.
+
+## Deploy the full site on one host
+
+[Create a Render Blueprint](https://dashboard.render.com/blueprints) after pushing `render.yaml` to the GitHub branch you select. Choose the TempleAi repo. This configuration uses one paid Starter web service and a 1 GB persistent disk. Review the cost before applying.
+
+1. Run `npm run setup:production` once. Open `~/.sompath/production.env` privately. Enter only the values of `SOMPATH_ADMIN_PASSWORD` and `SOMPATH_DEVOTEE_PINS` in the matching Render fields. Keep the commas in the PIN list. The default username is `admin`.
+2. Apply the blueprint. On the issued HTTPS address, visit `/api/health` and look for `{"ok":true}`. Check sign-in, updates across two devices and data retention on restart before moving DNS.
+3. In the Render service, open Settings → Custom Domains. Add your domain and use the exact DNS records shown by Render at your DNS provider. Verify the domain, wait for HTTPS and repeat the checks on that domain. Leave email records alone.
+4. This single-host setup does not require a Vercel project or `SOMPATH_API_ORIGIN`. A separate Vercel project tracking the same branch needs the configuration at the end of this file before it can build. Keep the last working deployment until the new site is verified.
 
 ## Test on your phone
 
@@ -28,7 +37,7 @@ Staff username **admin** and password **SomPath@2026**. Devotees can only sign i
 
 1. On a private server running Node 22.23+, run `npm ci`, `npm test`, `npm run build`, then `npm run setup:production`. The last command creates a private file at `~/.sompath/production.env` without overwriting existing credentials. The five new six-digit PINs follow the table order. Share each privately. Do not commit this file. Keep the demo and production hosts separate.
 2. Run `npm start` under the same OS user. The default bind is 127.0.0.1:8080. Use a process supervisor and one instance only. Store the SQLite database on persistent local storage. Default production path is `~/.sompath/production.sqlite`. Back it up with SQLite's online backup facility, test restoring, and agree on retention before collecting any real visitor information.
-3. Point your domain to the server. Run Caddy with [deploy/Caddyfile](deploy/Caddyfile) and SOMPATH_DOMAIN set to that domain. Expose HTTPS, keep the Node port private, preserve Host and disable buffering for /api/events. Enable SOMPATH_TRUST_PROXY=1 only behind the provided proxy that overwrites X-Real-IP. Secure cookies require HTTPS. Deploying dist alone will not work.
+3. Point your domain to the server. Run Caddy with [deploy/Caddyfile](deploy/Caddyfile) and SOMPATH_DOMAIN set to that domain. Expose HTTPS, keep the Node port private, preserve Host and disable buffering for /api/events. Enable SOMPATH_TRUST_PROXY=1 only behind the provided proxy that overwrites X-Real-IP. Secure cookies require HTTPS. Deploying static files alone will not work.
 4. Alternatively build with `docker build -t sompath .` and run `docker run -d --restart unless-stopped --env-file "$HOME/.sompath/production.env" -v sompath-data:/data -p 127.0.0.1:8080:8080 sompath` behind the same proxy. Use a single container. The volume holds the database.
 5. Open https://your-domain/admin and https://your-domain/ in separate browser profiles. Verify updates, incorrect PIN rejection, QR invalidation and reconnection before use. Run a peak-load test on your actual server and network. This is a five-account pilot. A shared PIN proves knowledge of the code, not ownership of a phone.
 
@@ -52,7 +61,7 @@ The app refreshes after a reconnect, on return to a tab, and every 30 seconds as
 
 SQLite stores demo accounts, passes, enquiries, drill records and estimates at `~/.sompath/local.sqlite` by default. Set `SOMPATH_DB` to a writable path outside the project to choose another location. Sessions last 24 hours. Both browsers must use the same server. Existing remote data is not imported.
 
-Run `npm run build` then `npm run preview` to try the local test build on loopback port 4173. The Node API is required, so serving only the dist folder will not support sign-in. On supported browsers, install from the browser menu. **Save pass** downloads a PNG and stores an offline copy for up to a day on that browser. Once the service worker is active, opening the app offline shows the saved copy. Reconnect to confirm status. Sign-out removes the browser copy. Delete downloaded files separately on shared devices.
+Run `npm run build` then `npm run preview` to try the local test build on loopback port 4173. The Node API is required, so serving only the public folder will not support sign-in. On supported browsers, install from the browser menu. **Save pass** downloads a PNG and stores an offline copy for up to a day on that browser. Once the service worker is active, opening the app offline shows the saved copy. Reconnect to confirm status. Sign-out removes the browser copy. Delete downloaded files separately on shared devices.
 
 ## Reviewing large crowds
 
@@ -66,9 +75,14 @@ See [scan evaluation](docs/crowd-evaluation.md) for sample errors and limitation
 
 ```sh
 npm test
-npx tsc -p tsconfig.app.json --noEmit
-npx tsc -p tsconfig.node.json --noEmit
+npx tsc --noEmit
 npm run build
 ```
 
 See the [review and pilot checklist](docs/sompath-audit.md) for operational limits.
+
+### Keep the public site on Vercel
+
+1. Deploy the repository Dockerfile as a single always-on Node service with a writable persistent volume mounted at `/data` for the node user. Use the private production credentials described above. Set `SOMPATH_PUBLIC_ORIGIN` on that service to the exact public site origin (for example `https://temple-ai-coral.vercel.app`) without a trailing slash. Keep the backend URL separate.
+2. In Vercel project settings, select Next.js, remove Vite build and output directory overrides, and set `SOMPATH_API_ORIGIN` for Production to the HTTPS URL of that service without a trailing slash. Keep all passwords and PINs on the Node service. Deploy the revision containing `next.config.mjs`. The production config rejects a missing API destination. Use an isolated backend for previews.
+3. On the public domain, verify signed-out `POST /api/me` with JSON body `{}` returns 200 and `null`, then check `/admin` directly. Confirm `/api/events` streams a sync message and heartbeats. Test a notice from a signed-in admin on a separate devotee device. Verify records survive a backend restart.

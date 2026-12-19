@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useLiveUpdates } from "./useLiveUpdates";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useRouter } from "next/router";
 import { useVisitQueue } from "./useVisitQueue";
 import type { SiteLanguage } from "@/lib/i18n";
 import { api } from "@/lib/api";
@@ -121,9 +121,17 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const { pathname, hash } = useLocation();
-  const navigate = useNavigate();
-  const id = hash.slice(1);
+  const { pathname, asPath, push } = useRouter();
+  const navigate = useCallback((path: string) => {
+    void push(path, undefined, { scroll: false });
+  }, [push]);
+  const [id, setId] = useState("");
+  useEffect(() => {
+    const sync = () => setId(window.location.hash.slice(1));
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [asPath]);
   const activeSection = isSectionId(id)
     ? id
     : pathname === "/admin"
@@ -137,14 +145,13 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(
     null,
   );
-  const [language, setLanguageState] = useState<SiteLanguage>(() => {
+  const [language, setLanguageState] = useState<SiteLanguage>(0);
+  useEffect(() => {
     try {
       const saved = Number(localStorage.getItem("sompath.lang.v1"));
-      return saved === 1 || saved === 2 ? saved : 0;
-    } catch {
-      return 0;
-    }
-  });
+      if (saved === 1 || saved === 2) setLanguageState(saved);
+    } catch { /* Storage is optional. */ }
+  }, []);
   useEffect(() => {
     document.documentElement.lang = ["en", "hi", "gu"][language];
   }, [language]);

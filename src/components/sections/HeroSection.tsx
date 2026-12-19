@@ -14,7 +14,7 @@ const HeroSection = () => {
       {/* Crisp Temple Photo Backdrop */}
       <div className="absolute inset-0 z-0">
         <img
-          src={templeHero}
+          src={templeHero.src}
           alt="Shree Somnath Temple courtyard at sunset"
           className="w-full h-full object-cover object-center"
         />

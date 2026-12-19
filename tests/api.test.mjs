@@ -237,3 +237,41 @@ test("staff and phone streams resync, publish only committed signals and keep pr
   assert.equal(fresh.paused, true);
   assert.equal(fresh.notice, "Gate B");
 });
+
+test("proxied requests accept only the configured browser origin", async (t) => {
+  configureTestEnv(t);
+  const previous = process.env.SOMPATH_PUBLIC_ORIGIN;
+  process.env.SOMPATH_PUBLIC_ORIGIN = "https://temple.example";
+  t.after(() => {
+    if (previous === undefined) delete process.env.SOMPATH_PUBLIC_ORIGIN;
+    else process.env.SOMPATH_PUBLIC_ORIGIN = previous;
+  });
+  const api = createApi(":memory:");
+  t.after(() => api.close());
+  for (const [origin, status] of [
+    ["https://temple.example", 200],
+    ["https://other.example", 400],
+    ["http://temple.example", 400],
+  ]) {
+    const request = newClient((req, res) => {
+      Object.assign(req.headers, { origin, host: "node.example" });
+      return api(req, res);
+    });
+    await request("me", {}, status);
+  }
+});
+
+test("health check confirms database access without returning user data", async (t) => {
+  configureTestEnv(t);
+  const api = createApi(":memory:");
+  t.after(() => api.close());
+  const headers = {};
+  let body;
+  await api({ method: "GET", url: "/health", headers: {} }, {
+    setHeader(key, value) { headers[key] = value; },
+    end(value) { body = value; },
+  });
+  assert.deepEqual(JSON.parse(body), { ok: true });
+  assert.equal(headers["Cache-Control"], "no-store");
+  assert.equal(headers["Set-Cookie"], undefined);
+});

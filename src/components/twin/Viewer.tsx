@@ -32,7 +32,6 @@ import type { SiteLanguage } from "@/lib/i18n";
 import { categories, places, matchPlaces, type Place } from "./places";
 import Scene, { presets, lights, type Flight } from "./Scene";
 import { density, snapshot } from "./crowd";
-import "./viewer.css";
 const panels = ["Places", "Layers", "Views", "Crowds"];
 const defaults = () => categories.map(() => true);
 function Loading() {

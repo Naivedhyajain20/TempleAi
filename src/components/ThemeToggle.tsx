@@ -3,9 +3,11 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 const modes = ["system", "light", "dark"] as const;
 export default function ThemeToggle() {
-  const [mode, set] = useState(
-    () => modes.find((m) => m === localStorage.getItem("theme")) || "system",
-  );
+  const [mode, set] = useState<typeof modes[number]>("system");
+  useEffect(() => {
+    try { set(modes.find((m) => m === localStorage.getItem("theme")) || "system"); }
+    catch { /* Use system theme without storage. */ }
+  }, []);
   const next = modes[(modes.indexOf(mode) + 1) % modes.length];
   useEffect(() => {
     const media = matchMedia("(prefers-color-scheme: dark)");
