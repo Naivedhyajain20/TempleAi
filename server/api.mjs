@@ -1,6 +1,6 @@
 import { createLiveFeed } from "./live.mjs";
 import { demoPhones } from "../src/lib/demoPhones.mjs";
-import { DatabaseSync } from "node:sqlite";
+import { sqliteStore } from "./sqlite.mjs";
 import {
   randomBytes,
   createHmac,
@@ -89,70 +89,85 @@ function localPath() {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return join(dir, "local.sqlite");
 }
-export function createApi(path = localPath(), now = Date.now, secure = process.env.NODE_ENV === "production") {
-  const { production, username, password, pins, sessionHash } = credentials(secure);
+export function createApi(
+  path,
+  now = Date.now,
+  secure = process.env.NODE_ENV === "production",
+  store,
+) {
+  const { production, username, password, pins, sessionHash } =
+    credentials(secure);
   const publicOrigin = process.env.SOMPATH_PUBLIC_ORIGIN?.trim();
-  if (publicOrigin && (!publicOrigin.startsWith("https://") ||
-      new URL(publicOrigin).origin !== publicOrigin))
-    throw Error("SOMPATH_PUBLIC_ORIGIN must be an HTTPS origin without a trailing slash.");
-  const db = new DatabaseSync(path);
-  db.exec(`
- PRAGMA journal_mode=WAL;
- PRAGMA busy_timeout=3000;
- CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT,email TEXT UNIQUE,phone TEXT UNIQUE,password TEXT);
- CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires INTEGER);
- CREATE TABLE IF NOT EXISTS auth_failures(bucket TEXT PRIMARY KEY,failures INTEGER,expires INTEGER);
- CREATE TABLE IF NOT EXISTS codes(phone TEXT PRIMARY KEY,code TEXT,expires INTEGER,tries INTEGER);
- CREATE TABLE IF NOT EXISTS passes(number INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT,label TEXT,partySize INTEGER,lane TEXT,stage TEXT,qr TEXT UNIQUE,created INTEGER);
- CREATE UNIQUE INDEX IF NOT EXISTS active ON passes(owner) WHERE stage IN ('waiting','called');
- CREATE UNIQUE INDEX IF NOT EXISTS only_one_called ON passes(stage) WHERE stage='called';
- CREATE INDEX IF NOT EXISTS passes_by_owner ON passes(owner,number DESC);
- CREATE INDEX IF NOT EXISTS passes_by_creation ON passes(created);
- CREATE INDEX IF NOT EXISTS passes_by_stage ON passes(stage,number);
- CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
- CREATE TABLE IF NOT EXISTS readings(zone TEXT,captured_at TEXT,people INTEGER,PRIMARY KEY(zone,captured_at));
- CREATE INDEX IF NOT EXISTS recent ON readings(captured_at DESC);
- CREATE TABLE IF NOT EXISTS enquiries(name TEXT,email TEXT,message TEXT,created INTEGER);
- CREATE TABLE IF NOT EXISTS history(action TEXT,created INTEGER);
- `);
-  const live = createLiveFeed();
-  const one = (sql, ...p) => db.prepare(sql).get(...p),
-    all = (sql, ...p) => db.prepare(sql).all(...p),
-    run = (sql, ...p) => db.prepare(sql).run(...p);
-  const get = (k) => one("SELECT v FROM settings WHERE k=?", k)?.v;
-  const set = (k, v) =>
-    run("INSERT OR REPLACE INTO settings VALUES (?,?)", k, v);
-  function checkLimit(bucket, max, time) {
-    const record = one(
-      "SELECT failures,expires FROM auth_failures WHERE bucket=?",
-      bucket,
+  if (
+    publicOrigin &&
+    (!publicOrigin.startsWith("https://") ||
+      new URL(publicOrigin).origin !== publicOrigin)
+  )
+    throw Error(
+      "SOMPATH_PUBLIC_ORIGIN must be an HTTPS origin without a trailing slash.",
     );
-    requireThat(
-      !record || record.expires <= time || record.failures < max,
-      "Too many attempts. Wait one minute and try again.",
-    );
-  }
-  function failedAttempt(bucket, time) {
-    run("DELETE FROM auth_failures WHERE expires<=?", time);
-    run(
-      `INSERT INTO auth_failures VALUES (?,1,?)
-         ON CONFLICT(bucket) DO UPDATE SET failures=failures+1`,
-      bucket,
-      time + 60000,
-    );
-  }
-  const audit = (action) =>
-    run("INSERT INTO history VALUES (?,?)", action, now());
-  const active = "stage IN ('called','waiting')";
-  function handle(route, b, rawToken, cookie, peer) {
+  store ??= sqliteStore(path ?? localPath());
+  const live = store.postgres ? null : createLiveFeed();
+  async function handle({ one, all, run }, route, b, rawToken, cookie, peer) {
+    const rowId = store.postgres ? "row_id" : "rowid";
+    const get = async (k) =>
+      (await one("SELECT v FROM settings WHERE k=?", k))?.v;
+    const set = async (k, v) =>
+      await run(
+        "INSERT INTO settings VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+        k,
+        v,
+      );
+    async function checkLimit(bucket, max, time) {
+      const record = await one(
+        "SELECT failures,expires FROM auth_failures WHERE bucket=?",
+        bucket,
+      );
+      requireThat(
+        !record || record.expires <= time || record.failures < max,
+        "Too many attempts. Wait one minute and try again.",
+      );
+    }
+    async function failedAttempt(bucket, time) {
+      await run("DELETE FROM auth_failures WHERE expires<=?", time);
+      await run(
+        `INSERT INTO auth_failures VALUES (?,1,?)
+         ON CONFLICT(bucket) DO UPDATE SET failures=auth_failures.failures+1`,
+        bucket,
+        time + 60000,
+      );
+    }
+    const audit = async (action) =>
+      await run(
+        "INSERT INTO history(action,created) VALUES (?,?)",
+        action,
+        now(),
+      );
+    const active = "stage IN ('called','waiting')";
+
     const token = sessionHash(rawToken);
     const time = now();
-    const owner = one(
-      "SELECT owner FROM sessions WHERE token=? AND expires>?",
-      token,
-      time,
+    const owner = (
+      await one(
+        "SELECT owner FROM sessions WHERE token=? AND expires>?",
+        token,
+        time,
+      )
     )?.owner;
-    function profile(id) {
+    if (route === "sync") {
+      const rows = await all(
+        "SELECT k,v FROM settings WHERE k IN ('rev:queue','rev:readings','rev:drills','rev:report')",
+      );
+      return Object.fromEntries(
+        rows
+          .filter(
+            ({ k }) =>
+              owner === "admin" || k === "rev:queue" || k === "rev:readings",
+          )
+          .map(({ k, v }) => [k.slice(4), v]),
+      );
+    }
+    async function profile(id) {
       if (id === "admin")
         return {
           id,
@@ -162,26 +177,30 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
           username,
         };
       if (!id) return null;
-      const u = one("SELECT id,name,phone FROM users WHERE id=?", id);
+      const u = await one("SELECT id,name,phone FROM users WHERE id=?", id);
       return pins.has(u?.phone)
         ? { ...u, role: "devotee", authMethod: "phone" }
         : null;
     }
-    function login(id) {
+    async function login(id) {
       const next = secret();
-      run("DELETE FROM sessions WHERE token=? OR expires<=?", token, time);
-      run(
+      await run(
+        "DELETE FROM sessions WHERE token=? OR expires<=?",
+        token,
+        time,
+      );
+      await run(
         "INSERT INTO sessions VALUES (?,?,?)",
         sessionHash(next),
         id,
         time + 86400000,
       );
       cookie(next);
-      return profile(id);
+      return await profile(id);
     }
-    if (route === "me") return profile(owner);
+    if (route === "me") return await profile(owner);
     if (route === "logout") {
-      run("DELETE FROM sessions WHERE token=?", token);
+      await run("DELETE FROM sessions WHERE token=?", token);
       cookie("");
       return null;
     }
@@ -191,17 +210,17 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
         pins.has(phone),
         "Use one of the five assigned mobile numbers.",
       );
-      checkLimit(phone, 5, time);
+      await checkLimit(phone, 5, time);
       if (route === "otp") {
-        run("DELETE FROM codes WHERE expires<=?", time);
-        run(
-          "INSERT OR REPLACE INTO codes VALUES (?,'pending',?,5)",
+        await run("DELETE FROM codes WHERE expires<=?", time);
+        await run(
+          "INSERT INTO codes VALUES (?,'pending',?,5) ON CONFLICT(phone) DO UPDATE SET code='pending',expires=excluded.expires,tries=5",
           phone,
           time + 120000,
         );
         return production ? {} : { demoCode: pins.get(phone) };
       }
-      const old = one(
+      const old = await one(
         "SELECT expires,tries FROM codes WHERE phone=? AND code='pending'",
         phone,
       );
@@ -210,35 +229,37 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
         "Start sign-in again.",
       );
       if (!matches(b.token, pins.get(phone))) {
-        run("UPDATE codes SET tries=tries-1 WHERE phone=?", phone);
-        failedAttempt(phone, time);
-        throw new Problem("Incorrect code.");
+        await run("UPDATE codes SET tries=tries-1 WHERE phone=?", phone);
+        await failedAttempt(phone, time);
+        return new Problem("Incorrect code.");
       }
-      run("DELETE FROM auth_failures WHERE bucket=?", phone);
+      await run("DELETE FROM auth_failures WHERE bucket=?", phone);
       const name = field(b.name || "Devotee");
-      run("DELETE FROM codes WHERE phone=?", phone);
-      run(
-        "INSERT OR IGNORE INTO users(id,name,phone) VALUES (?,?,?)",
+      await run("DELETE FROM codes WHERE phone=?", phone);
+      await run(
+        "INSERT INTO users(id,name,phone) VALUES (?,?,?) ON CONFLICT(phone) DO NOTHING",
         secret(),
         name,
         phone,
       );
       if (name !== "Devotee")
-        run("UPDATE users SET name=? WHERE phone=?", name, phone);
-      return login(one("SELECT id FROM users WHERE phone=?", phone).id);
+        await run("UPDATE users SET name=? WHERE phone=?", name, phone);
+      return await login(
+        (await one("SELECT id FROM users WHERE phone=?", phone)).id,
+      );
     }
     if (route === "admin") {
       const bucket = "admin:" + peer;
-      checkLimit(bucket, 10, time);
+      await checkLimit(bucket, 10, time);
       const supplied =
         typeof b.username === "string" ? b.username.trim().toLowerCase() : "";
       if (!matches(b.password, password) || supplied !== username) {
-        failedAttempt(bucket, time);
-        throw new Problem("Username or password is incorrect.");
+        await failedAttempt(bucket, time);
+        return new Problem("Username or password is incorrect.");
       }
-      run("DELETE FROM auth_failures WHERE bucket=?", bucket);
-      audit("Staff signed in");
-      return login("admin");
+      await run("DELETE FROM auth_failures WHERE bucket=?", bucket);
+      await audit("Staff signed in");
+      return await login("admin");
     }
     if (route === "login" || route === "signup")
       throw new Problem("Use your assigned mobile number.");
@@ -246,12 +267,12 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
       requireThat(owner, "Sign in to submit your enquiry.");
       const key = "message:" + owner;
       requireThat(
-        !get(key) || time - Number(get(key)) >= 15000,
+        !(await get(key)) || time - Number(await get(key)) >= 15000,
         "Please wait a few seconds before sending another enquiry.",
       );
-      set(key, String(time));
-      run(
-        "INSERT INTO enquiries VALUES(?,?,?,?)",
+      await set(key, String(time));
+      await run(
+        "INSERT INTO enquiries(name,email,message,created) VALUES(?,?,?,?)",
         field(b.name, 100),
         emailOf(b.email),
         field(b.message, 4000),
@@ -260,7 +281,7 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
       return {};
     }
     if (route === "readings")
-      return all(`WITH latest AS (
+      return await all(`WITH latest AS (
         SELECT zone, max(captured_at) AS captured_at FROM readings GROUP BY zone
       ), recent AS (
         SELECT * FROM readings ORDER BY captured_at DESC LIMIT 200
@@ -268,25 +289,31 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
       SELECT * FROM recent UNION
       SELECT r.* FROM readings r JOIN latest USING(zone,captured_at)
       ORDER BY captured_at DESC`);
-    const paused = get("paused") === "1";
-    const called = one("SELECT number FROM passes WHERE stage='called'");
+    const paused = (await get("paused")) === "1";
+    const called = await one("SELECT number FROM passes WHERE stage='called'");
     const staff = owner === "admin";
     if (route === "queue") {
       const passes =
         owner && !staff
-          ? all(
+          ? await all(
               "SELECT * FROM passes WHERE owner=? ORDER BY number DESC LIMIT 20",
               owner,
             )
           : [];
-      const count = one(
-        "SELECT count(*) n FROM passes WHERE stage='waiting'",
+      const count = (
+        await one(
+          "SELECT CAST(count(*) AS INTEGER) n FROM passes WHERE stage='waiting'",
+        )
       ).n;
       const ahead =
         passes[0]?.stage === "waiting"
-          ? one(
-              "SELECT count(*) n FROM passes WHERE " + active + " AND number<?",
-              passes[0].number,
+          ? (
+              await one(
+                "SELECT CAST(count(*) AS INTEGER) n FROM passes WHERE " +
+                  active +
+                  " AND number<?",
+                passes[0].number,
+              )
             ).n
           : 0;
       return {
@@ -296,10 +323,10 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
         ahead,
         count,
         called: called?.number,
-        notice: get("notice") || "",
+        notice: (await get("notice")) || "",
         line: staff
-          ? all(
-              "SELECT number,label,lane,partySize,stage,created FROM passes WHERE " +
+          ? await all(
+              'SELECT number,label,lane,"partySize",stage,created FROM passes WHERE ' +
                 active +
                 " ORDER BY number",
             )
@@ -311,7 +338,10 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
       if (route === "join") {
         requireThat(!paused, "Queue is paused.");
         requireThat(
-          !one("SELECT 1 FROM passes WHERE owner=? AND " + active, owner),
+          !(await one(
+            "SELECT 1 FROM passes WHERE owner=? AND " + active,
+            owner,
+          )),
           "Pass already active.",
         );
         requireThat(
@@ -320,8 +350,8 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
             b.partySize <= 6 &&
             ["General", "Senior Priority"].includes(b.lane),
         );
-        run(
-          "INSERT INTO passes(owner,label,partySize,lane,stage,qr,created) VALUES (?,?,?,?,'waiting',?,?)",
+        await run(
+          "INSERT INTO passes(owner,label,\"partySize\",lane,stage,qr,created) VALUES (?,?,?,?,'waiting',?,?)",
           owner,
           field(b.label, 40),
           b.partySize,
@@ -330,7 +360,7 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
           time,
         );
       } else {
-        const changed = run(
+        const changed = await run(
           "UPDATE passes SET stage='cancelled' WHERE owner=? AND number=? AND " +
             active,
           owner,
@@ -343,10 +373,18 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
     requireThat(staff, "Staff sign in required.");
     if (route === "report")
       return {
-        history: all("SELECT * FROM history ORDER BY rowid DESC LIMIT 50"),
-        messages: all("SELECT * FROM enquiries ORDER BY rowid DESC LIMIT 50"),
-        traffic: all(
-          "SELECT created,partySize,stage FROM passes WHERE created>? ORDER BY created",
+        history: await all(
+          "SELECT action,created FROM history ORDER BY " +
+            rowId +
+            " DESC LIMIT 50",
+        ),
+        messages: await all(
+          "SELECT name,email,message,created FROM enquiries ORDER BY " +
+            rowId +
+            " DESC LIMIT 50",
+        ),
+        traffic: await all(
+          'SELECT created,"partySize",stage FROM passes WHERE created>? ORDER BY created',
           time - 30 * 86400000,
         ),
       };
@@ -356,7 +394,8 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
           Array.isArray(b.list) && b.list.length > 0 && b.list.length <= 30,
         );
         requireThat(
-          (get("drills") || "null") === JSON.stringify(b.previous ?? null),
+          ((await get("drills")) || "null") ===
+            JSON.stringify(b.previous ?? null),
           "Drill updated on another device. Please retry.",
         );
         for (const item of b.list) {
@@ -375,10 +414,10 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
           ])
             field(item[key], 500);
         }
-        set("drills", JSON.stringify(b.list));
-        audit("Drill assignments updated");
+        await set("drills", JSON.stringify(b.list));
+        await audit("Drill assignments updated");
       }
-      return JSON.parse(get("drills") || "null");
+      return JSON.parse((await get("drills")) || "null");
     }
     if (route === "publish") {
       const zone = field(b.zone),
@@ -393,25 +432,25 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
       );
       const date = new Date(ts).toISOString();
       requireThat(
-        !one(
+        !(await one(
           "SELECT 1 FROM readings WHERE zone=? AND captured_at>=?",
           zone,
           date,
-        ),
+        )),
         "A newer reading exists.",
       );
-      run("INSERT INTO readings VALUES (?,?,?)", zone, date, b.people);
-      audit("Reviewed " + zone + " • " + b.people);
+      await run("INSERT INTO readings VALUES (?,?,?)", zone, date, b.people);
+      await audit("Reviewed " + zone + " • " + b.people);
       return {};
     }
     if (route === "scan") {
-      const pass = one(
-        "SELECT number,label,lane,partySize,stage FROM passes WHERE qr=? AND " +
+      const pass = await one(
+        'SELECT number,label,lane,"partySize",stage FROM passes WHERE qr=? AND ' +
           active,
         field(b.qr),
       );
       requireThat(pass, "Invalid or inactive pass.");
-      audit("Verified pass #" + pass.number);
+      await audit("Verified pass #" + pass.number);
       return pass;
     }
     requireThat(route === "control");
@@ -421,24 +460,24 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
         typeof b.text === "string" && b.text.trim().length <= 160,
         "Use a notice of up to 160 characters.",
       );
-      set(
+      await set(
         "notice",
         String(b.text || "")
           .trim()
           .slice(0, 160),
       );
     } else if (action === "pause" || action === "resume")
-      set("paused", action === "pause" ? "1" : "0");
+      await set("paused", action === "pause" ? "1" : "0");
     else if (action === "next") {
       requireThat(
         !paused && !called,
         "Resume or finish the current pass first.",
       );
-      const next = one(
+      const next = await one(
         "SELECT number FROM passes WHERE stage='waiting' ORDER BY number LIMIT 1",
       );
       requireThat(next, "No waiting passes.");
-      run("UPDATE passes SET stage='called' WHERE number=?", next.number);
+      await run("UPDATE passes SET stage='called' WHERE number=?", next.number);
     } else {
       requireThat(
         ["served", "skipped"].includes(action) &&
@@ -446,9 +485,13 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
           called.number === b.number,
         "Pass changed. Refresh and retry.",
       );
-      run("UPDATE passes SET stage=? WHERE number=?", action, called.number);
+      await run(
+        "UPDATE passes SET stage=? WHERE number=?",
+        action,
+        called.number,
+      );
     }
-    audit("Queue • " + action + " #" + (b.number || ""));
+    await audit("Queue • " + action + " #" + (b.number || ""));
     return {};
   }
   const changes = new Map([
@@ -465,7 +508,9 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
     res.setHeader("Cache-Control", "no-store");
     try {
       if (req.method === "GET" && req.url === "/health") {
-        one("SELECT 1 FROM settings LIMIT 1");
+        await store.transaction(false, ({ one }) =>
+          one("SELECT 1 FROM settings LIMIT 1"),
+        );
         res.end(JSON.stringify({ ok: true }));
         return;
       }
@@ -478,13 +523,20 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
       const token =
         req.headers.cookie?.match(/(?:^|; *)sompath=([a-f0-9]+)/)?.[1] || "";
       if (req.method === "GET" && req.url === "/events") {
+        if (!live) {
+          res.statusCode = 204;
+          res.end();
+          return;
+        }
         const staff =
           !!token &&
-          !!one(
-            "SELECT 1 FROM sessions WHERE token=? AND owner='admin' AND expires>?",
-            sessionHash(token),
-            now(),
-          );
+          !!(await store.transaction(false, ({ one }) =>
+            one(
+              "SELECT 1 FROM sessions WHERE token=? AND owner='admin' AND expires>?",
+              sessionHash(token),
+              now(),
+            ),
+          ));
         return live.open(res, staff);
       }
       requireThat(
@@ -507,37 +559,47 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
       requireThat(body && typeof body === "object" && !Array.isArray(body));
       const topic =
         route === "drills" && !body.list ? null : changes.get(route);
-      const execute = () =>
+      let cookie;
+      const execute = (db) =>
         handle(
+          db,
           route,
           body,
           token,
-          (value) =>
-            res.setHeader(
-              "Set-Cookie",
-              "sompath=" +
-                value +
-                "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
-                (value ? 86400 : 0) +
-                (production ? "; Secure" : ""),
-            ),
-          (process.env.SOMPATH_TRUST_PROXY === "1" &&
-            req.headers["x-real-ip"]) ||
+          (value) => {
+            cookie = value;
+          },
+          (process.env.VERCEL && req.headers["x-real-ip"]) ||
+            (process.env.SOMPATH_TRUST_PROXY === "1" &&
+              req.headers["x-real-ip"]) ||
             req.socket?.remoteAddress ||
             "local",
         );
-      let result;
-      if (topic) {
-        db.exec("BEGIN IMMEDIATE");
-        try {
-          result = execute();
-          db.exec("COMMIT");
-        } catch (error) {
-          if (db.isTransaction) db.exec("ROLLBACK");
-          throw error;
-        }
-        live.publish(topic);
-      } else result = execute();
+      const read =
+        ["me", "sync", "queue", "readings", "report"].includes(route) ||
+        (route === "drills" && !body.list);
+      const result = await store.transaction(!read, async (db) => {
+        const response = await execute(db);
+        if (topic)
+          await db.run(
+            "INSERT INTO settings VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+            "rev:" + topic,
+            secret(),
+          );
+        return response;
+      });
+      // Incorrect attempts must commit their rate limits before reporting failure.
+      if (result instanceof Problem) throw result;
+      if (cookie !== undefined)
+        res.setHeader(
+          "Set-Cookie",
+          "sompath=" +
+            cookie +
+            "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
+            (cookie ? 86400 : 0) +
+            (production ? "; Secure" : ""),
+        );
+      if (topic) live?.publish(topic);
       res.end(JSON.stringify(result));
     } catch (e) {
       res.statusCode = e instanceof Problem ? 400 : 500;
@@ -549,8 +611,8 @@ export function createApi(path = localPath(), now = Date.now, secure = process.e
     }
   };
   handler.close = () => {
-    live.close();
-    if (db.isOpen) db.close();
+    live?.close();
+    return store.close();
   };
   return handler;
 }

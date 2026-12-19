@@ -1,33 +1,7 @@
-// Resolve the destination at build time. Keep browser requests same-origin.
-const backend = process.env.SOMPATH_API_ORIGIN?.trim();
-if (!backend && process.env.VERCEL_ENV === "production")
-  throw Error(
-    "Set SOMPATH_API_ORIGIN to the HTTPS Node service URL before deploying.",
-  );
-if (backend) {
-  const url = new URL(backend);
-  if (
-    url.protocol !== "https:" ||
-    backend !== url.origin ||
-    [
-      process.env.VERCEL_PROJECT_PRODUCTION_URL,
-      process.env.VERCEL_URL,
-    ].includes(url.host)
-  )
-    throw Error(
-      "Use a separate HTTPS backend origin without a path or trailing slash.",
-    );
-}
-
 export default {
-  async rewrites() {
-    return {
-      beforeFiles: backend
-        ? [{ source: "/api/:path*", destination: backend + "/api/:path*" }]
-        : [],
-      afterFiles: [],
-      fallback: [],
-    };
+  env: {
+    NEXT_PUBLIC_SOMPATH_POLL:
+      process.env.VERCEL || process.env.DATABASE_URL ? "1" : "0",
   },
   async headers() {
     // Only the offline pass reader needs an inline script.

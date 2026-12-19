@@ -29,3 +29,6 @@ dist-ssr
 next-env.d.ts
 *.tsbuildinfo
 public/ort/
+
+.vercel/
+.env.*

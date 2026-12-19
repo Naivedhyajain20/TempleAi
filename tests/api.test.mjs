@@ -50,91 +50,102 @@ function configureTestEnv(t, production = false) {
   });
 }
 
-test("only five assigned numbers can sign in, challenges expire, and staff controls the shared queue", async (t) => {
-  configureTestEnv(t);
-  let time = Date.now();
-  const handle = createApi(":memory:", () => time);
-  t.after(() => handle.close());
-  const client = () => newClient(handle);
-  const guest = client(),
-    staff = client(),
-    other = client();
-  assert.equal(demoPhones.size, 5);
-  assert.equal(new Set(demoPhones.values()).size, 5);
-  for (const [phone, token] of demoPhones) {
-    const visitor = client();
-    for (let i = 0; i < 2; i++) {
-      assert.equal((await visitor("otp", { phone })).demoCode, token);
-    }
-    await visitor("verify", { phone, token: "999999" }, 400);
-    const profile = await visitor("verify", { phone, token });
-    assert.equal(profile.phone, phone);
-    assert.equal(profile.role, "devotee");
-    await visitor("verify", { phone, token }, 400);
-    await visitor("logout");
-  }
-  const unlisted = "+919000000009";
-  await guest("otp", { phone: unlisted }, 400);
-  await guest("verify", { phone: unlisted, token: "999999" }, 400);
-  const phone = "+910000000000";
-  const issue = async () => (await guest("otp", { phone })).demoCode;
-  const first = await issue();
-  time += 120001;
-  await guest("verify", { phone, token: first }, 400);
-  const token = await issue();
-  const user = await guest("verify", { phone, token, name: "Visitor" });
-  await other("verify", { phone, token }, 400);
-  assert.equal((await guest("me")).id, user.id);
-  await guest("control", { action: "next" }, 400);
-  await guest("publish", {}, 400);
-  const admin = {
-    username: "admin",
-    password: "SomPath@2026",
-  };
-  await staff("admin", { ...admin, password: "wrong password" }, 400);
-  await staff("admin", { ...admin, username: "admin@sompath.test" }, 400);
-  assert.equal((await staff("admin", admin)).role, "admin");
-  const join = { label: "Family", partySize: 3, lane: "General" };
-  await guest("join", join);
-  await guest("join", join, 400);
-  const pass = (await guest("queue")).passes[0];
-  assert.deepEqual((await other("queue")).passes, []);
-  assert.equal((await staff("scan", { qr: pass.qr })).number, pass.number);
-  await staff("control", { action: "pause" });
-  await staff("control", { action: "next" }, 400);
-  await staff("control", { action: "resume" });
-  await staff("control", { action: "next" });
-  assert.equal((await guest("queue")).passes[0].stage, "called");
-  await staff("control", { action: "served", number: pass.number });
-  await staff("scan", { qr: pass.qr }, 400);
-  await guest("logout");
-  assert.equal(await guest("me"), null);
-  await guest("verify", { phone, token: await issue() });
-  assert.equal((await guest("queue")).passes[0].stage, "served");
-  const r = {
-    people: 15,
-    zone: "main-gate",
-    captured_at: new Date(time).toISOString(),
-  };
-  await staff("publish", r);
-  await staff("publish", r, 400);
-  assert.deepEqual(await guest("readings"), [r]);
-  await guest("contact", {
-    name: "A",
-    email: "a@example.test",
-    message: "Where?",
-  });
-  await guest("report", {}, 400);
-  assert.equal((await staff("report")).messages.length, 1);
-  const oldLogin = {
-    email: "riya@example.test",
-    password: "old password",
-    name: "Riya",
-  };
-  await other("signup", oldLogin, 400);
-  await other("login", oldLogin, 400);
-  assert.equal(await other("me"), null);
-});
+for (const dialect of ["sqlite", "postgres"])
+  test(
+    dialect +
+      " only five assigned numbers can sign in, challenges expire, and staff controls the shared queue",
+    async (t) => {
+      configureTestEnv(t);
+      let time = Date.now();
+      const store = dialect === "postgres" ? await pgTestStore() : undefined;
+      const handle = createApi(":memory:", () => time, false, store);
+      t.after(() => handle.close());
+      const client = () => newClient(handle);
+      const guest = client(),
+        staff = client(),
+        other = client();
+      assert.equal(demoPhones.size, 5);
+      assert.equal(new Set(demoPhones.values()).size, 5);
+      for (const [phone, token] of demoPhones) {
+        const visitor = client();
+        for (let i = 0; i < 2; i++) {
+          assert.equal((await visitor("otp", { phone })).demoCode, token);
+        }
+        await visitor("verify", { phone, token: "999999" }, 400);
+        const profile = await visitor("verify", { phone, token });
+        assert.equal(profile.phone, phone);
+        assert.equal(profile.role, "devotee");
+        await visitor("verify", { phone, token }, 400);
+        await visitor("logout");
+      }
+      const unlisted = "+919000000009";
+      await guest("otp", { phone: unlisted }, 400);
+      await guest("verify", { phone: unlisted, token: "999999" }, 400);
+      const phone = "+910000000000";
+      const issue = async () => (await guest("otp", { phone })).demoCode;
+      const first = await issue();
+      time += 120001;
+      await guest("verify", { phone, token: first }, 400);
+      const token = await issue();
+      const user = await guest("verify", { phone, token, name: "Visitor" });
+      await other("verify", { phone, token }, 400);
+      assert.equal((await guest("me")).id, user.id);
+      await guest("control", { action: "next" }, 400);
+      await guest("publish", {}, 400);
+      const admin = {
+        username: "admin",
+        password: "SomPath@2026",
+      };
+      await staff("admin", { ...admin, password: "wrong password" }, 400);
+      await staff("admin", { ...admin, username: "admin@sompath.test" }, 400);
+      assert.equal((await staff("admin", admin)).role, "admin");
+      const join = { label: "Family", partySize: 3, lane: "General" };
+      await guest("join", join);
+      await guest("join", join, 400);
+      const pass = (await guest("queue")).passes[0];
+      assert.deepEqual((await other("queue")).passes, []);
+      assert.equal((await staff("scan", { qr: pass.qr })).number, pass.number);
+      await staff("control", { action: "pause" });
+      await staff("control", { action: "next" }, 400);
+      await staff("control", { action: "resume" });
+      await staff("control", { action: "next" });
+      assert.equal((await guest("queue")).passes[0].stage, "called");
+      await staff("control", { action: "served", number: pass.number });
+      await staff("scan", { qr: pass.qr }, 400);
+      await guest("logout");
+      assert.equal(await guest("me"), null);
+      await guest("verify", { phone, token: await issue() });
+      assert.equal((await guest("queue")).passes[0].stage, "served");
+      const r = {
+        people: 15,
+        zone: "main-gate",
+        captured_at: new Date(time).toISOString(),
+      };
+      await staff("publish", r);
+      const signal = await guest("sync");
+      assert.deepEqual(Object.keys(signal).sort(), ["queue", "readings"]);
+      await staff("publish", r, 400);
+      assert.deepEqual(await guest("sync"), signal);
+      assert.deepEqual(await guest("readings"), [r]);
+      await guest("contact", {
+        name: "A",
+        email: "a@example.test",
+        message: "Where?",
+      });
+      assert.deepEqual(await guest("sync"), signal);
+      assert.ok((await staff("sync")).report);
+      await guest("report", {}, 400);
+      assert.equal((await staff("report")).messages.length, 1);
+      const oldLogin = {
+        email: "riya@example.test",
+        password: "old password",
+        name: "Riya",
+      };
+      await other("signup", oldLogin, 400);
+      await other("login", oldLogin, 400);
+      assert.equal(await other("me"), null);
+    },
+  );
 
 test("production rejects demo credentials, hides PINs, throttles logins and sets secure cookies", async (t) => {
   configureTestEnv(t, true);
@@ -267,11 +278,36 @@ test("health check confirms database access without returning user data", async 
   t.after(() => api.close());
   const headers = {};
   let body;
-  await api({ method: "GET", url: "/health", headers: {} }, {
-    setHeader(key, value) { headers[key] = value; },
-    end(value) { body = value; },
-  });
+  await api(
+    { method: "GET", url: "/health", headers: {} },
+    {
+      setHeader(key, value) {
+        headers[key] = value;
+      },
+      end(value) {
+        body = value;
+      },
+    },
+  );
   assert.deepEqual(JSON.parse(body), { ok: true });
   assert.equal(headers["Cache-Control"], "no-store");
   assert.equal(headers["Set-Cookie"], undefined);
 });
+
+async function pgTestStore() {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const { postgresStore } = await import("../server/postgres.mjs");
+  const db = new PGlite();
+  const client = {
+    async query(sql, args) {
+      if (sql.includes("CREATE TABLE")) return db.exec(sql);
+      const result = await db.query(sql, args);
+      return { ...result, rowCount: result.affectedRows };
+    },
+    release() {},
+  };
+  return postgresStore(null, {
+    connect: async () => client,
+    end: () => db.close(),
+  });
+}

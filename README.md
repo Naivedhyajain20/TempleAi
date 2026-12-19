@@ -1,15 +1,14 @@
 # SomPath
 
-One Node.js process serves the Next.js Pages Router frontend, a SQLite database and server-sent events. Use Node 22.23 or a compatible newer version. The SQLite experimental warning on Node 22 is expected.
+Next.js serves the website and API on Vercel. Neon PostgreSQL holds shared production data. Local development uses SQLite by default.
 
-## Deploy the full site on one host
+## Vercel deployment
 
-[Create a Render Blueprint](https://dashboard.render.com/blueprints) after pushing `render.yaml` to the GitHub branch you select. Choose the TempleAi repo. This configuration uses one paid Starter web service and a 1 GB persistent disk. Review the cost before applying.
-
-1. Run `npm run setup:production` once. Open `~/.sompath/production.env` privately. Enter only the values of `SOMPATH_ADMIN_PASSWORD` and `SOMPATH_DEVOTEE_PINS` in the matching Render fields. Keep the commas in the PIN list. The default username is `admin`.
-2. Apply the blueprint. On the issued HTTPS address, visit `/api/health` and look for `{"ok":true}`. Check sign-in, updates across two devices and data retention on restart before moving DNS.
-3. In the Render service, open Settings → Custom Domains. Add your domain and use the exact DNS records shown by Render at your DNS provider. Verify the domain, wait for HTTPS and repeat the checks on that domain. Leave email records alone.
-4. This single-host setup does not require a Vercel project or `SOMPATH_API_ORIGIN`. A separate Vercel project tracking the same branch needs the configuration at the end of this file before it can build. Keep the last working deployment until the new site is verified.
+1. Open the existing Vercel project for `temple-ai.naivedhyajain.engineer`. Set Framework Preset to Next.js, root to the repository root and clear legacy Vite or `dist` overrides. Use Node 22.x or 24.x. The repository supplies the build command. Leave the existing DNS records in place.
+2. Connect a new [Neon Postgres database](https://vercel.com/marketplace/neon) to this project. Check that `DATABASE_URL` is the pooled PostgreSQL URL in the Production environment. Use a role that can create the `sompath` schema. No separate web server is needed. The first successful API request creates the tables. Local SQLite data is not imported.
+3. Run `npm run setup:production` once if you have no private credentials. Copy the three entries in `~/.sompath/production.env` into Vercel's Production environment variables. Use `SOMPATH_ADMIN_USERNAME`, `SOMPATH_ADMIN_PASSWORD`, and `SOMPATH_DEVOTEE_PINS` exactly. Keep the PIN order in the table below. Never use a NEXT_PUBLIC_ prefix for secrets. Never commit the credentials file. Remove any old SOMPATH_API_ORIGIN override.
+4. Deploy `codex/sompath-production` with the Production environment after setting the variables. For a Preview test, use a separate Neon branch and a separate set of credentials. A preview without its own settings will display the site but return 503 for the API. Never use production secrets on untrusted previews.
+5. Check `/api/health` returns `{"ok":true}`. Sign in at `/admin` and open the home page on another device. Publish a notice, verify the second device updates without a reload, and test queue controls. Check usage limits and database backups before launch. The five PINs are fixed credentials, not SMS verification.
 
 ## Test on your phone
 
@@ -33,7 +32,7 @@ Staff username **admin** and password **SomPath@2026**. Devotees can only sign i
 | `1122334455` | `924163` |
 | `0000000000` | `758402` |
 
-## Production deployment
+## Optional self-hosting with SQLite
 
 1. On a private server running Node 22.23+, run `npm ci`, `npm test`, `npm run build`, then `npm run setup:production`. The last command creates a private file at `~/.sompath/production.env` without overwriting existing credentials. The five new six-digit PINs follow the table order. Share each privately. Do not commit this file. Keep the demo and production hosts separate.
 2. Run `npm start` under the same OS user. The default bind is 127.0.0.1:8080. Use a process supervisor and one instance only. Store the SQLite database on persistent local storage. Default production path is `~/.sompath/production.sqlite`. Back it up with SQLite's online backup facility, test restoring, and agree on retention before collecting any real visitor information.
@@ -45,7 +44,7 @@ Instead of the setup file a host may inject SOMPATH_ADMIN_USERNAME, SOMPATH_ADMI
 
 ## How realtime works
 
-Open pages subscribe to /api/events and fetch authorized data after committed writes. Queue actions, visitor notices, reviewed zone counts and parking reach visitor devices. Staff-only drills and enquiry contents remain private. Visitors see only their own tickets. Published counts expire from current views after 15 minutes. They are observations, not continuous CCTV measurements. The walkthrough and shuttle schedules remain illustrative.
+On Vercel, visible tabs poll /api/sync every three seconds plus request time. Only changed data is fetched after the initial sync. Polling pauses in hidden tabs and resumes on return. Each poll uses a function invocation and database queries. Local SQLite mode uses /api/events. Queue actions, visitor notices, reviewed zone counts and parking reach visitor devices. Staff-only drills and enquiry contents remain private. Visitors see only their own tickets. Published counts expire from current views after 15 minutes. They are observations, not continuous CCTV measurements. The walkthrough and shuttle schedules remain illustrative.
 
 The app refreshes after a reconnect, on return to a tab, and every 30 seconds as a fallback. A closed browser receives no push notification. Keep the page open to follow your turn.
 
@@ -59,7 +58,7 @@ The app refreshes after a reconnect, on return to a tab, and every 30 seconds as
 
 ## Storage and offline use
 
-SQLite stores demo accounts, passes, enquiries, drill records and estimates at `~/.sompath/local.sqlite` by default. Set `SOMPATH_DB` to a writable path outside the project to choose another location. Sessions last 24 hours. Both browsers must use the same server. Existing remote data is not imported.
+In local mode SQLite stores demo accounts, passes, enquiries, drill records and estimates at `~/.sompath/local.sqlite` by default. Set `SOMPATH_DB` to a writable path outside the project to choose another location. Sessions last 24 hours. Both browsers must use the same server. Existing remote data is not imported.
 
 Run `npm run build` then `npm run preview` to try the local test build on loopback port 4173. The Node API is required, so serving only the public folder will not support sign-in. On supported browsers, install from the browser menu. **Save pass** downloads a PNG and stores an offline copy for up to a day on that browser. Once the service worker is active, opening the app offline shows the saved copy. Reconnect to confirm status. Sign-out removes the browser copy. Delete downloaded files separately on shared devices.
 
@@ -80,9 +79,3 @@ npm run build
 ```
 
 See the [review and pilot checklist](docs/sompath-audit.md) for operational limits.
-
-### Keep the public site on Vercel
-
-1. Deploy the repository Dockerfile as a single always-on Node service with a writable persistent volume mounted at `/data` for the node user. Use the private production credentials described above. Set `SOMPATH_PUBLIC_ORIGIN` on that service to the exact public site origin (for example `https://temple-ai-coral.vercel.app`) without a trailing slash. Keep the backend URL separate.
-2. In Vercel project settings, select Next.js, remove Vite build and output directory overrides, and set `SOMPATH_API_ORIGIN` for Production to the HTTPS URL of that service without a trailing slash. Keep all passwords and PINs on the Node service. Deploy the revision containing `next.config.mjs`. The production config rejects a missing API destination. Use an isolated backend for previews.
-3. On the public domain, verify signed-out `POST /api/me` with JSON body `{}` returns 200 and `null`, then check `/admin` directly. Confirm `/api/events` streams a sync message and heartbeats. Test a notice from a signed-in admin on a separate devotee device. Verify records survive a backend restart.

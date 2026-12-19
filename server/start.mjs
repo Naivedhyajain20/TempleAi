@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import next from "next";
+import { postgresStore } from "./postgres.mjs";
 import { createApi } from "./api.mjs";
 
 const lan = process.argv.includes("--phone-demo");
@@ -21,13 +22,22 @@ const hostname = lan ? "0.0.0.0" : process.env.HOST || "127.0.0.1";
 const port = Number(process.env.PORT || (demo ? 4173 : 8080));
 if (!Number.isInteger(port) || port < 1 || port > 65535)
   throw Error("Invalid PORT");
-if (!demo && !process.env.SOMPATH_DB) {
+if (!demo && !process.env.DATABASE_URL && !process.env.SOMPATH_DB) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   process.env.SOMPATH_DB = join(dataDir, "production.sqlite");
 }
 
 // Validate credentials and open a single shared database and event feed before listening.
-globalThis.sompathApi = createApi(process.env.SOMPATH_DB, Date.now, !demo);
+if (demo && process.env.DATABASE_URL)
+  throw Error("Unset DATABASE_URL for a local demo.");
+globalThis.sompathApi = createApi(
+  process.env.SOMPATH_DB,
+  Date.now,
+  !demo,
+  process.env.DATABASE_URL
+    ? postgresStore(process.env.DATABASE_URL)
+    : undefined,
+);
 const app = next({ dev: false, hostname, port });
 await app.prepare();
 const handle = app.getRequestHandler();

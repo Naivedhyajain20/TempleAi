@@ -1,45 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { postgresStore } from "../server/postgres.mjs";
 
-async function configFor(t, origin) {
-  for (const [key, value] of Object.entries({
-    VERCEL_ENV: "production",
-    VERCEL_PROJECT_PRODUCTION_URL: "temple.example",
-    SOMPATH_API_ORIGIN: origin,
-  })) {
-    const old = process.env[key];
-    t.after(() => {
-      if (old === undefined) delete process.env[key];
-      else process.env[key] = old;
-    });
-    process.env[key] = value;
-  }
-  return (
-    await import("../next.config.mjs?origin=" + encodeURIComponent(origin))
-  ).default;
-}
-
-test("Next routes API calls and event streams before its local filesystem routes", async (t) => {
-  const config = await configFor(t, "https://api.example");
-  const routes = await config.rewrites();
-  assert.deepEqual(routes.beforeFiles, [
-    { source: "/api/:path*", destination: "https://api.example/api/:path*" },
-  ]);
-  const [policy] = await config.headers();
+test("Vercel uses built-in API routes, polling and security headers", async (t) => {
+  const old = process.env.VERCEL;
+  process.env.VERCEL = "1";
+  t.after(() => {
+    if (old === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = old;
+  });
+  const config = (await import("../next.config.mjs")).default;
+  assert.equal(config.rewrites, undefined);
+  assert.equal(config.env.NEXT_PUBLIC_SOMPATH_POLL, "1");
   assert.ok(
-    policy.headers.some(
+    (await config.headers())[0].headers.some(
       (h) => h.key === "X-Frame-Options" && h.value === "DENY",
     ),
   );
 });
 
-for (const origin of [
-  "",
-  "http://api.example",
-  "https://temple.example",
-  "https://api.example/path",
-]) {
-  test("reject invalid production destination " + origin, async (t) => {
-    await assert.rejects(configFor(t, origin), /HTTPS/);
-  });
-}
+test("missing or invalid PostgreSQL URL fails closed", () => {
+  assert.throws(() => postgresStore(""), /DATABASE_URL/);
+  assert.throws(() => postgresStore("https://example.org"), /PostgreSQL/);
+});
