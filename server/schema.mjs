@@ -3,6 +3,7 @@ export function schema(postgres) {
     ? "SERIAL PRIMARY KEY"
     : "INTEGER PRIMARY KEY AUTOINCREMENT";
   return ` CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT,email TEXT UNIQUE,phone TEXT UNIQUE,password TEXT);
+ CREATE TABLE IF NOT EXISTS demo_passes(owner TEXT PRIMARY KEY, data TEXT, expires BIGINT);
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires BIGINT);
  CREATE TABLE IF NOT EXISTS auth_failures(bucket TEXT PRIMARY KEY,failures INTEGER,expires BIGINT);
  CREATE TABLE IF NOT EXISTS codes(phone TEXT PRIMARY KEY,code TEXT,expires BIGINT,tries INTEGER);

@@ -1,5 +1,6 @@
+import { demoPhones } from "@/lib/demoPhones.mjs";
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   Eye,
@@ -35,6 +36,7 @@ export default function AuthForm({
     signInStaff,
     requestPhoneOtp,
     verifyPhoneOtp,
+    signInDemo,
     isAuthLoading,
   } = useSomPath();
   const id = useId();
@@ -44,27 +46,25 @@ export default function AuthForm({
   const [credential, setCredential] = useState("");
   const [show, setShow] = useState(false);
   const [examples, setExamples] = useState<string[]>([]);
-  const [hint, setHint] = useState<string>();
+  const [localDemo, setLocalDemo] = useState(false);
+  const reduced = useReducedMotion();
   const [error, setError] = useState("");
   const phone = "+91" + phoneDigits;
 
-  // The five fixtures are only bundled by the local development server.
+  const demoPin = !staff ? demoPhones.get(phone) : undefined;
   useEffect(() => {
-    if (process.env.NODE_ENV === "development" && !staff) {
-      void import("@/lib/demoPhones.mjs").then(({ demoPhones }) => {
-        setExamples([...demoPhones.keys()]);
-      });
-    }
+    if (process.env.NODE_ENV === "development" && !staff)
+      setExamples([...demoPhones.keys()]);
   }, [staff]);
 
   const resetPin = () => {
     setCredential("");
     setShow(false);
     setError("");
-    setHint(undefined);
+    setLocalDemo(false);
   };
 
-  const start = async () => {
+  const start = async (fill = false) => {
     if (!/^\d{10}$/.test(phoneDigits)) {
       setError(
         [
@@ -81,7 +81,8 @@ export default function AuthForm({
       return;
     }
     resetPin();
-    setHint(res.demoCode);
+    setLocalDemo(!!res.demoCode);
+    if (fill && demoPin) setCredential(demoPin);
     setVerify(true);
   };
 
@@ -92,7 +93,9 @@ export default function AuthForm({
     if (!staff && !verify) return start();
     const res = staff
       ? await signInStaff(username.trim(), credential)
-      : await verifyPhoneOtp(phone, credential);
+      : !localDemo && credential === demoPin
+        ? await signInDemo(phone, credential)
+        : await verifyPhoneOtp(phone, credential);
     if (res.error) {
       setCredential("");
       setError(res.error);
@@ -114,6 +117,47 @@ export default function AuthForm({
 
   return (
     <div className="liquid-glass-dense rounded-3xl p-4 sm:p-6 space-y-5 text-foreground">
+      {demoPin && (
+        <motion.div
+          key={phone}
+          initial={reduced ? false : { opacity: 0, y: -24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.26, ease: "easeOut" }}
+          className="mr-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/40 bg-primary/10 px-3 py-2 shadow-sm"
+        >
+          <div role="status" aria-live="polite" aria-atomic="true">
+            <p className="text-xs font-medium text-muted-foreground">
+              {["Demo PIN", "डेमो पिन", "ડેમો પિન"][language]} · ••••{" "}
+              {phoneDigits.slice(-4)}
+            </p>
+            <strong className="font-mono text-xl tracking-[.15em]">
+              {demoPin}
+            </strong>
+          </div>
+          <Button
+            type="button"
+            disabled={isAuthLoading}
+            className="h-11 rounded-xl px-3"
+            onClick={() => {
+              if (!verify) return void start(true);
+              setCredential(demoPin);
+              setError("");
+              document.getElementById(id + "-credential")?.focus();
+            }}
+          >
+            {["Use demo PIN", "डेमो पिन भरें", "ડેમો પિન ભરો"][language]}
+          </Button>
+          <p className="basis-full text-xs text-muted-foreground">
+            {
+              [
+                "Demo only. Use your private PIN for your real pass.",
+                "असली पास के लिए अपना निजी पिन डालें।",
+                "અસલ પાસ માટે તમારો ખાનગી પિન લખો.",
+              ][language]
+            }
+          </p>
+        </motion.div>
+      )}
       <div className="pr-7 space-y-2">
         {staff ? (
           <ShieldCheck aria-hidden="true" className="text-primary" />
@@ -190,6 +234,7 @@ export default function AuthForm({
                 id="phone-number-input"
                 type="tel"
                 name="phone"
+                disabled={isAuthLoading}
                 autoComplete="tel-national"
                 inputMode="numeric"
                 required
@@ -204,6 +249,7 @@ export default function AuthForm({
             {examples.length > 0 && (
               <select
                 aria-label="Demo visitor number"
+                disabled={isAuthLoading}
                 className="w-full h-11 rounded-md border border-input bg-background/80 px-3 text-base"
                 value={examples.includes(phone) ? phone : ""}
                 onChange={(e) => {
@@ -245,12 +291,6 @@ export default function AuthForm({
                 {["Change number", "नंबर बदलें", "નંબર બદલો"][language]}
               </Button>
             </div>
-            {hint && (
-              <p className="text-sm text-muted-foreground">
-                {["Demo PIN", "डेमो पिन", "ડેમો પિન"][language]}{" "}
-                <strong className="font-mono text-foreground">{hint}</strong>
-              </p>
-            )}
           </div>
         )}
         {(staff || verify) && (
@@ -322,7 +362,7 @@ export default function AuthForm({
             type="button"
             disabled={isAuthLoading}
             className="w-full"
-            onClick={start}
+            onClick={() => start()}
           >
             {
               [

@@ -127,16 +127,28 @@ export default function QueueDemo() {
   return (
     <div className="visit-grid">
       <div className="visit-sheet">
-        <div className="flex justify-between gap-3 pb-5 border-b">
-          <div>
-            <p>{t[0]}</p>
-            <strong>{data.called ? "#" + data.called : "—"}</strong>
+        {user?.demo ? (
+          <p className="rounded-xl bg-primary/10 p-3 font-semibold">
+            {
+              [
+                "Demo queue · This pass is for practice only.",
+                "डेमो कतार · यह पास सिर्फ अभ्यास के लिए है।",
+                "ડેમો કતાર · આ પાસ ફક્ત અભ્યાસ માટે છે.",
+              ][language]
+            }
+          </p>
+        ) : (
+          <div className="flex justify-between gap-3 pb-5 border-b">
+            <div>
+              <p>{t[0]}</p>
+              <strong>{data.called ? "#" + data.called : "—"}</strong>
+            </div>
+            <div>
+              <p>{t[1]}</p>
+              <strong>{data.count}</strong>
+            </div>
           </div>
-          <div>
-            <p>{t[1]}</p>
-            <strong>{data.count}</strong>
-          </div>
-        </div>
+        )}
         {user && (
           <h3 className="text-2xl font-semibold">
             {t[11]}, {user.name}
@@ -178,7 +190,9 @@ export default function QueueDemo() {
                 name="label"
                 required
                 maxLength={40}
-                defaultValue={user.name === "Devotee" ? "" : user.name.slice(0, 40)}
+                defaultValue={
+                  user.name === "Devotee" ? "" : user.name.slice(0, 40)
+                }
               />
             </label>
             <div className="grid sm:grid-cols-2 gap-3">
@@ -252,27 +266,35 @@ export default function QueueDemo() {
               {pass.label} · {pass.partySize} · {pass.lane}
             </p>
           </div>
-          <QRCodeCanvas
-            id="ticket-qr"
-            value={pass.qr}
-            size={240}
-            marginSize={4}
-            className="mx-auto max-w-full h-auto rounded-xl"
-          />
+          {user?.demo ? (
+            <strong>DEMO</strong>
+          ) : (
+            <QRCodeCanvas
+              id="ticket-qr"
+              value={pass.qr}
+              size={240}
+              marginSize={4}
+              className="mx-auto max-w-full h-auto rounded-xl"
+            />
+          )}
           <div className="flex gap-2 justify-center flex-wrap">
-            <Button
-              onClick={() => {
-                try {
-                  savePass(pass.number);
-                  setHint("Saved on this device for offline use.");
-                } catch {
-                  setHint("Offline storage unavailable. Keep a screenshot of your pass.");
-                }
-              }}
-            >
-              <Download />
-              {t[8]}
-            </Button>
+            {!user?.demo && (
+              <Button
+                onClick={() => {
+                  try {
+                    savePass(pass.number);
+                    setHint("Saved on this device for offline use.");
+                  } catch {
+                    setHint(
+                      "Offline storage unavailable. Keep a screenshot of your pass.",
+                    );
+                  }
+                }}
+              >
+                <Download />
+                {t[8]}
+              </Button>
+            )}
             <Button
               variant="outline"
               disabled={busy}

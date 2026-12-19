@@ -52,6 +52,7 @@ export interface SomPathUser {
   username?: string;
   phone?: string;
   role: "devotee" | "admin";
+  demo?: boolean;
   authMethod: "username" | "phone";
 }
 
@@ -82,10 +83,14 @@ interface SomPathContextValue {
   isAuthLoading: boolean;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
-  signInStaff: (username: string, password: string) => Promise<{ error?: string }>;
+  signInStaff: (
+    username: string,
+    password: string,
+  ) => Promise<{ error?: string }>;
   requestPhoneOtp: (
     phone: string,
   ) => Promise<{ error?: string; demoCode?: string }>;
+  signInDemo: (phone: string, token: string) => Promise<{ error?: string }>;
   verifyPhoneOtp: (
     phone: string,
     token: string,
@@ -122,9 +127,12 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const { pathname, asPath, push } = useRouter();
-  const navigate = useCallback((path: string) => {
-    void push(path, undefined, { scroll: false });
-  }, [push]);
+  const navigate = useCallback(
+    (path: string) => {
+      void push(path, undefined, { scroll: false });
+    },
+    [push],
+  );
   const [id, setId] = useState("");
   useEffect(() => {
     const sync = () => setId(window.location.hash.slice(1));
@@ -150,7 +158,9 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const saved = Number(localStorage.getItem("sompath.lang.v1"));
       if (saved === 1 || saved === 2) setLanguageState(saved);
-    } catch { /* Storage is optional. */ }
+    } catch {
+      /* Storage is optional. */
+    }
   }, []);
   useEffect(() => {
     document.documentElement.lang = ["en", "hi", "gu"][language];
@@ -280,6 +290,7 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
         signInStaff,
 
         requestPhoneOtp,
+        signInDemo: (phone, token) => authenticate("demo", { phone, token }),
         verifyPhoneOtp,
         enterUserPortal,
         enterAdminPortal,

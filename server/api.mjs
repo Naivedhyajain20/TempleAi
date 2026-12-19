@@ -154,6 +154,7 @@ export function createApi(
         time,
       )
     )?.owner;
+    const demo = owner?.startsWith("demo:");
     if (route === "sync") {
       const rows = await all(
         "SELECT k,v FROM settings WHERE k IN ('rev:queue','rev:readings','rev:drills','rev:report')",
@@ -177,6 +178,15 @@ export function createApi(
           username,
         };
       if (!id) return null;
+      if (id.startsWith("demo:"))
+        return {
+          id,
+          name: "Demo",
+          demo: true,
+          phone: id.split(":")[1],
+          role: "devotee",
+          authMethod: "phone",
+        };
       const u = await one("SELECT id,name,phone FROM users WHERE id=?", id);
       return pins.has(u?.phone)
         ? { ...u, role: "devotee", authMethod: "phone" }
@@ -199,7 +209,21 @@ export function createApi(
       return await profile(id);
     }
     if (route === "me") return await profile(owner);
+    if (route === "demo") {
+      // A public example code only creates a fresh sandbox, never an assigned account.
+      const phone = field(b.phone, 16);
+      requireThat(
+        demoPhones.has(phone) && matches(b.token, demoPhones.get(phone)),
+        "Invalid demo PIN.",
+      );
+      const bucket = "demo:" + peer;
+      await checkLimit(bucket, 20, time);
+      await failedAttempt(bucket, time);
+      await run("DELETE FROM demo_passes WHERE expires<=?", time);
+      return login("demo:" + phone + ":" + secret());
+    }
     if (route === "logout") {
+      if (demo) await run("DELETE FROM demo_passes WHERE owner=?", owner);
       await run("DELETE FROM sessions WHERE token=?", token);
       cookie("");
       return null;
@@ -264,6 +288,7 @@ export function createApi(
     if (route === "login" || route === "signup")
       throw new Problem("Use your assigned mobile number.");
     if (route === "contact") {
+      requireThat(!demo, "Use your private PIN to send a real enquiry.");
       requireThat(owner, "Sign in to submit your enquiry.");
       const key = "message:" + owner;
       requireThat(
@@ -292,6 +317,49 @@ export function createApi(
     const paused = (await get("paused")) === "1";
     const called = await one("SELECT number FROM passes WHERE stage='called'");
     const staff = owner === "admin";
+    if (demo && ["queue", "join", "cancel"].includes(route)) {
+      const pass = JSON.parse(
+        (await one("SELECT data FROM demo_passes WHERE owner=?", owner))
+          ?.data || "null",
+      );
+      if (route === "queue")
+        return {
+          viewer: owner,
+          passes: pass ? [pass] : [],
+          paused: false,
+          ahead: 0,
+          count: 0,
+          notice: (await get("notice")) || "",
+          line: [],
+        };
+      if (route === "cancel") {
+        requireThat(pass && pass.number === b.number);
+        await run("DELETE FROM demo_passes WHERE owner=?", owner);
+      } else {
+        requireThat(
+          !pass &&
+            Number.isInteger(b.partySize) &&
+            b.partySize >= 1 &&
+            b.partySize <= 6 &&
+            ["General", "Senior Priority"].includes(b.lane),
+        );
+        const sample = {
+          number: 1,
+          label: field(b.label, 40),
+          partySize: b.partySize,
+          lane: b.lane,
+          stage: "waiting",
+          created: time,
+        };
+        await run(
+          "INSERT INTO demo_passes VALUES (?,?,?)",
+          owner,
+          JSON.stringify(sample),
+          time + 86400000,
+        );
+      }
+      return { demo: true };
+    }
     if (route === "queue") {
       const passes =
         owner && !staff
@@ -580,7 +648,7 @@ export function createApi(
         (route === "drills" && !body.list);
       const result = await store.transaction(!read, async (db) => {
         const response = await execute(db);
-        if (topic)
+        if (topic && !response?.demo)
           await db.run(
             "INSERT INTO settings VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
             "rev:" + topic,
@@ -599,7 +667,7 @@ export function createApi(
             (cookie ? 86400 : 0) +
             (production ? "; Secure" : ""),
         );
-      if (topic) live?.publish(topic);
+      if (topic && !result?.demo) live?.publish(topic);
       res.end(JSON.stringify(result));
     } catch (e) {
       res.statusCode = e instanceof Problem ? 400 : 500;

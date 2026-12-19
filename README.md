@@ -20,6 +20,10 @@ npm run phone
 
 Open the terminal’s **Phone link** on the phone and [the admin console](http://127.0.0.1:4173/admin) on the laptop. Choose the Wi-Fi address if several adapters appear. Use the same port for both devices. Keep this process running. Guests on an isolated network may be unable to reach the laptop. This mode uses HTTP and public demo codes. Never expose it to the internet or use personal data. Stop it with Ctrl+C. For development on one machine use `npm run dev` and [localhost](http://127.0.0.1:8080/).
 
+### Demo PIN popup
+
+Entering one of the five numbers below displays its public example PIN. Choose **Use demo PIN** and then **Verify**. In production this opens a fresh demo session with a practice pass, no valid QR and no access to private history, staff controls or real enquiries. Demo passes never enter the staff queue. Use **Continue** and enter your assigned private PIN to access the regular queue. The private PINs and admin password stay on the server.
+
 ### Local test credentials
 
 Staff username **admin** and password **SomPath@2026**. Devotees can only sign in with these five numbers. The PIN is fixed. No SMS, email registration or separate browser-only queue is used. Enter your PIN within two minutes of pressing Continue.
