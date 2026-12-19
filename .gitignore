@@ -25,3 +25,10 @@ dist-ssr
 
 .env
 .sompath/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+public/ort/
+
+.vercel/
+.env.*

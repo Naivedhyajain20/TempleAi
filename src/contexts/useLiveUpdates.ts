@@ -1,3 +1,4 @@
+import { api } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -38,6 +39,52 @@ export function useLiveUpdates(owner?: string) {
     }
     function update(topic: string) {
       for (const key of changes[topic] ?? []) void refresh(key);
+    }
+    if (process.env.NEXT_PUBLIC_SOMPATH_POLL === "1") {
+      let previous: Record<string, string> | undefined;
+      let busy = false;
+      async function poll() {
+        window.clearTimeout(retry);
+        if (stopped || busy || document.hidden) return;
+        if (!navigator.onLine) {
+          setStatus("retrying");
+          return;
+        }
+        busy = true;
+        try {
+          const revisions = await api<Record<string, string>>("sync");
+          if (stopped) return;
+          if (!previous) update("sync");
+          else
+            for (const key of Object.keys(revisions)) {
+              if (previous[key] !== revisions[key]) update(key);
+            }
+          previous = revisions;
+          setStatus("live");
+        } catch {
+          previous = undefined;
+          if (!stopped) setStatus("retrying");
+        } finally {
+          busy = false;
+          if (!stopped && !document.hidden)
+            retry = window.setTimeout(poll, previous ? 3000 : 6000);
+        }
+      }
+      function resumePolling() {
+        previous = undefined;
+        void poll();
+      }
+      void poll();
+      window.addEventListener("online", resumePolling);
+      window.addEventListener("offline", resumePolling);
+      document.addEventListener("visibilitychange", resumePolling);
+      return () => {
+        stopped = true;
+        window.clearTimeout(retry);
+        window.removeEventListener("online", resumePolling);
+        window.removeEventListener("offline", resumePolling);
+        document.removeEventListener("visibilitychange", resumePolling);
+      };
     }
     function close() {
       stream?.close();

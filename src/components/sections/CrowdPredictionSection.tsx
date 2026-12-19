@@ -127,7 +127,7 @@ const CrowdPredictionSection = () => {
     };
     worker.postMessage({
       url: new URL(
-        import.meta.env.BASE_URL + "models/head-detector-small.onnx",
+        "/models/head-detector-small.onnx",
         location.origin,
       ).href,
     });

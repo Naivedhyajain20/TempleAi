@@ -50,7 +50,7 @@ export default function AuthForm({
 
   // The five fixtures are only bundled by the local development server.
   useEffect(() => {
-    if (import.meta.env.DEV && !staff) {
+    if (process.env.NODE_ENV === "development" && !staff) {
       void import("@/lib/demoPhones.mjs").then(({ demoPhones }) => {
         setExamples([...demoPhones.keys()]);
       });

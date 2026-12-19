@@ -1,6 +1,6 @@
 import { env, InferenceSession, Tensor } from "onnxruntime-web/wasm";
-import mjs from "../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url";
-import wasm from "../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url";
+const mjs = "/ort/ort-wasm-simd-threaded.mjs";
+const wasm = "/ort/ort-wasm-simd-threaded.wasm";
 import { tiles, project, mergeHeads, type Detection, type Mode } from "./count";
 
 env.wasm.numThreads = 1;

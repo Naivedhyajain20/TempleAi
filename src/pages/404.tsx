@@ -1,5 +1,6 @@
-import { useLocation, Link } from "react-router-dom";
-import { useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Compass, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,11 +9,12 @@ import Footer from "@/components/Footer";
 import { SPRING_GENTLE } from "@/lib/motion";
 
 const NotFound = () => {
-  const location = useLocation();
+  const location = useRouter();
 
+  const [path, setPath] = useState("");
   useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
+    setPath(location.asPath.split(/[?#]/)[0]);
+  }, [location.asPath]);
 
   return (
     <div className="relative flex flex-col min-h-dvh bg-background text-foreground overflow-x-hidden">
@@ -39,11 +41,13 @@ const NotFound = () => {
               This temple path isn’t on the map
             </h1>
             <p className="text-sm text-muted-foreground">
-              The page <span className="font-mono text-foreground">{location.pathname}</span> does not exist. Return to the main SomPath companion to plan your visit.
+              The page <span className="font-mono text-foreground">{path}</span>{" "}
+              does not exist. Return to the main SomPath companion to plan your
+              visit.
             </p>
           </div>
           <Button asChild size="lg" className="w-full rounded-xl font-semibold">
-            <Link to="/">
+            <Link href="/">
               <ArrowLeft className="w-4 h-4 mr-2" aria-hidden="true" />
               Back to Home
             </Link>

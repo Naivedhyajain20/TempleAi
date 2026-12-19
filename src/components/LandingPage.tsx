@@ -1,7 +1,7 @@
 import templeDusk from "@/assets/temple-dusk.webp";
 import { timings, accessInfo } from "./visitInfo";
 import { useReadings } from "./twin/useReadings";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AnimatePresence,
   motion,
@@ -73,7 +73,7 @@ const PROBLEM_STORIES: ProblemStory[] = [
       "Festival crowds pile up at a single main gate while side corridors sit nearly empty.",
     after:
       "Staff can compare headcount estimates from gate snapshots before redirecting visitors.",
-    image: templeHero,
+    image: templeHero.src,
     caption: "Courtyard entry & approach flow",
   },
   {
@@ -85,7 +85,7 @@ const PROBLEM_STORIES: ProblemStory[] = [
       "Families stand in long outdoor lines with no idea when their darshan turn will arrive.",
     after:
       "Digital tokens show Now Serving, visitors ahead, and Waiting → Called → Served stages.",
-    image: aiPredictionImg,
+    image: aiPredictionImg.src,
     caption: "Queue density & pacing visibility",
   },
   {
@@ -97,7 +97,7 @@ const PROBLEM_STORIES: ProblemStory[] = [
       "Staff reviewing several camera views can struggle to judge how many people are waiting.",
     after:
       "Staff select a zone, confirm when the image was captured and review the estimate before updating the map.",
-    image: aiPredictionImg,
+    image: aiPredictionImg.src,
     caption: "Illustrative crowd analysis",
   },
   {
@@ -109,7 +109,7 @@ const PROBLEM_STORIES: ProblemStory[] = [
       "Elderly visitors and wheelchair users struggle to locate ramps and resting points.",
     after:
       "Pre-visit checklists and accessibility information guide assisted visitors before arrival.",
-    image: templeHero,
+    image: templeHero.src,
     caption: "Step-free promenade & help desks",
   },
 ];
@@ -128,8 +128,12 @@ const LandingPage = () => {
   const { enterUserPortal, enterAdminPortal, activeQueueSummary, queue, user, language, setLanguage } = useSomPath();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const { zones, pending, error } = useReadings();
-  const [ticket] = useState(() => 100 + Math.floor(Math.random() * 900));
-  const [ahead] = useState(() => 1 + Math.floor(Math.random() * 8));
+  const [ticket, setTicket] = useState(214);
+  const [ahead, setAhead] = useState(4);
+  useEffect(() => {
+    setTicket(100 + Math.floor(Math.random() * 900));
+    setAhead(1 + Math.floor(Math.random() * 8));
+  }, []);
   const previewZones = zones.map(zone => ({
     name: zone.place,
     pct: Math.round(100 * zone.currentCount / zone.capacity),
@@ -260,7 +264,7 @@ const LandingPage = () => {
         {/* Temple courtyard */}
         <section aria-labelledby="hero-heading" className="courtyard">
           <img
-            src={templeHero}
+            src={templeHero.src}
             alt="Shree Somnath Temple courtyard at sunset"
             loading="eager"
           />
@@ -791,7 +795,7 @@ const LandingPage = () => {
 
                     <div id="demo-result" className="scroll-mt-64 lg:col-span-7 relative rounded-2xl overflow-hidden bg-slate-950 h-[230px] sm:h-[270px] border border-border">
                       <img
-                        src={aiPredictionImg}
+                        src={aiPredictionImg.src}
                         alt="Sample crowd detection scene"
                         loading="lazy"
                         className="w-full h-full object-cover opacity-85"
@@ -1083,7 +1087,7 @@ const LandingPage = () => {
             {["Ready for darshan?", "दर्शन के लिए तैयार हैं?", "દર્શન માટે તૈયાર છો?"][language]}
           </h2>
           <motion.img
-            src={templeDusk}
+            src={templeDusk.src}
             alt={["A sandstone temple in the last light of sunset", "सूर्यास्त की सुनहरी रोशनी में मंदिर", "સૂર્યાસ્તના સોનેરી પ્રકાશમાં મંદિર"][language]}
             width={2172}
             height={724}
