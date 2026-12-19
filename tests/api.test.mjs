@@ -311,3 +311,40 @@ async function pgTestStore() {
     end: () => db.close(),
   });
 }
+
+test("public PIN sessions cannot view or modify private passes", async (t) => {
+  configureTestEnv(t, true);
+  process.env.SOMPATH_ADMIN_USERNAME = "desk";
+  process.env.SOMPATH_ADMIN_PASSWORD = "production-test-only";
+  process.env.SOMPATH_DEVOTEE_PINS = "011112,222223,333334,444445,555556";
+  const handler = createApi(":memory:", Date.now, true, await pgTestStore());
+  t.after(() => handler.close());
+  const real = newClient(handler),
+    demo = newClient(handler),
+    second = newClient(handler);
+  const phone = "+911234567890",
+    token = demoPhones.get(phone);
+  await real("otp", { phone });
+  await real("verify", { phone, token: "011112" });
+  const pass = { label: "Private", partySize: 2, lane: "General" };
+  await real("join", pass);
+  const before = await real("sync");
+  await demo("demo", { phone, token: "000000" }, 400);
+  await demo("demo", { phone: "+919000000009", token }, 400);
+  for (const [phone, token] of demoPhones) {
+    assert.equal((await demo("demo", { phone, token })).demo, true);
+    assert.equal((await demo("me")).phone, phone);
+    assert.deepEqual((await demo("queue")).passes, []);
+    await demo("join", { ...pass, label: "Test" });
+    assert.equal((await demo("queue")).passes[0].label, "Test");
+    await second("demo", { phone, token });
+    assert.deepEqual((await second("queue")).passes, []);
+    await demo("report", {}, 400);
+    await demo("contact", {}, 400);
+    await demo("control", { action: "next" }, 400);
+    await demo("cancel", { number: 1 });
+    await demo("logout");
+  }
+  assert.deepEqual(await real("sync"), before);
+  assert.equal((await real("queue")).passes[0].label, "Private");
+});
