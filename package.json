@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "setup:production": "node server/setup.mjs",
+    "start": "node server/start.mjs",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
-    "preview": "vite preview",
+    "preview": "node server/start.mjs --preview",
+    "phone": "npm run build && node server/start.mjs --phone-demo",
     "test": "node --experimental-strip-types --test tests/*.mjs"
   },
   "dependencies": {

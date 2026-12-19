@@ -1,31 +1,22 @@
 # SomPath
 
-SomPath is a local demonstration of temple visits, shared queues and camera-based crowd estimates. Use fictional visitor details and authorized test images only.
+One Node.js process serves the frontend, a SQLite database and server-sent events. Use Node 22.23 or a compatible newer version. The SQLite experimental warning on Node 22 is expected.
 
-## Start locally
+## Test on your phone
 
-Use Node.js 22.23 or a compatible newer release with `node:sqlite`. The SQLite experimental warning on Node 22 is expected.
+Run `npm ci` on a fresh checkout. Connect the laptop and phone to the same trusted private Wi-Fi and run:
 
 ```sh
-npm ci
-npm run dev
+npm run phone
 ```
 
-Open [SomPath](http://127.0.0.1:8080/) or the URL printed in the terminal. The same Node process runs the UI and API. No cloud account, SQL setup, API key or SMS provider is needed.
+Open the terminal’s **Phone link** on the phone and [the admin console](http://127.0.0.1:4173/admin) on the laptop. Choose the Wi-Fi address if several adapters appear. Use the same port for both devices. Keep this process running. Guests on an isolated network may be unable to reach the laptop. This mode uses HTTP and public demo codes. Never expose it to the internet or use personal data. Stop it with Ctrl+C. For development on one machine use `npm run dev` and [localhost](http://127.0.0.1:8080/).
 
-## Demo logins
+### Local test credentials
 
-| Access | Identifier | Password or code |
-| --- | --- | --- |
-| Visitor | Any supported test number, e.g. +91 9000000001 | Enter the six-digit code displayed on screen |
-| Visitor email | Register with your own test address first | Choose a password of 6–128 characters |
-| [Staff](http://127.0.0.1:8080/admin) | `admin@sompath.test` | `SomPath@2026` |
+Staff username **admin** and password **SomPath@2026**. Devotees can only sign in with these five numbers. The PIN is fixed. No SMS, email registration or separate browser-only queue is used. Enter your PIN within two minutes of pressing Continue.
 
-### Fixed visitor OTPs
-
-Select **+91**, enter all ten digits including any leading zero, then press **Send Login OTP** before entering the code.
-
-| Test number | Demo OTP |
+| Mobile (+91) | Test PIN |
 | --- | --- |
 | `1234567890` | `482731` |
 | `9407801328` | `615294` |
@@ -33,23 +24,27 @@ Select **+91**, enter all ten digits including any leading zero, then press **Se
 | `1122334455` | `924163` |
 | `0000000000` | `758402` |
 
-These five numbers always receive the same demo code. Other supported numbers receive a random code from the server. If a static preview has no API, only these five visitor logins work. Their preview passes stay in the current tab and cannot be scanned by staff. Use `npm run dev` for the shared queue and admin login.
+## Production deployment
 
-Each request expires after two minutes or five incorrect guesses. Successful use consumes it. No SMS is sent. Anyone who enters a number can see its demo code and access that number’s demo history. Never use this for identity verification or real reservations.
+1. On a private server running Node 22.23+, run `npm ci`, `npm test`, `npm run build`, then `npm run setup:production`. The last command creates a private file at `~/.sompath/production.env` without overwriting existing credentials. The five new six-digit PINs follow the table order. Share each privately. Do not commit this file. Keep the demo and production hosts separate.
+2. Run `npm start` under the same OS user. The default bind is 127.0.0.1:8080. Use a process supervisor and one instance only. Store the SQLite database on persistent local storage. Default production path is `~/.sompath/production.sqlite`. Back it up with SQLite's online backup facility, test restoring, and agree on retention before collecting any real visitor information.
+3. Point your domain to the server. Run Caddy with [deploy/Caddyfile](deploy/Caddyfile) and SOMPATH_DOMAIN set to that domain. Expose HTTPS, keep the Node port private, preserve Host and disable buffering for /api/events. Enable SOMPATH_TRUST_PROXY=1 only behind the provided proxy that overwrites X-Real-IP. Secure cookies require HTTPS. Deploying dist alone will not work.
+4. Alternatively build with `docker build -t sompath .` and run `docker run -d --restart unless-stopped --env-file "$HOME/.sompath/production.env" -v sompath-data:/data -p 127.0.0.1:8080:8080 sompath` behind the same proxy. Use a single container. The volume holds the database.
+5. Open https://your-domain/admin and https://your-domain/ in separate browser profiles. Verify updates, incorrect PIN rejection, QR invalidation and reconnection before use. Run a peak-load test on your actual server and network. This is a five-account pilot. A shared PIN proves knowledge of the code, not ownership of a phone.
 
-The default staff login is shared for local testing. Set `SOMPATH_ADMIN_EMAIL` and `SOMPATH_ADMIN_PASSWORD` in the server environment to change it. Keep this demo on a trusted machine. The production preview also uses demo authentication.
+Instead of the setup file a host may inject SOMPATH_ADMIN_USERNAME, SOMPATH_ADMIN_PASSWORD (12–128 characters), and SOMPATH_DEVOTEE_PINS (five unique comma-separated six-digit PINs). Production rejects the example secrets. Changing credentials invalidates sessions. Restart the server after changes.
 
-## Dynamic demo
+## How realtime works
 
-Each page load starts a new sample scenario. The landing preview, sample map layers, zone counts, parking availability and hourly chart refresh every 15 seconds. Peak and surge cards use the chart values. Shuttle countdowns follow the sample schedule in Indian Standard Time. Different tabs can show different simulated conditions.
+Open pages subscribe to /api/events and fetch authorized data after committed writes. Queue actions, visitor notices, reviewed zone counts and parking reach visitor devices. Staff-only drills and enquiry contents remain private. Visitors see only their own tickets. Published counts expire from current views after 15 minutes. They are observations, not continuous CCTV measurements. The walkthrough and shuttle schedules remain illustrative.
 
-Issued passes, queue changes and reviewed counts come from SQLite and stay shared across browsers. Reloading changes the example ticket in the walkthrough without issuing or replacing a real demo pass.
+The app refreshes after a reconnect, on return to a tab, and every 30 seconds as a fallback. A closed browser receives no push notification. Keep the page open to follow your turn.
 
 ## Two-browser walkthrough
 
 1. In a normal browser window, sign in as a visitor. Join the queue, choose a group name, size and lane, then save the PNG pass.
 2. In a private window, open `/admin` and use the staff credentials. Select **Verify QR photo** and upload the saved PNG or a clear photo. Verification leaves the pass active.
-3. Use **Call next**. The visitor page checks for changes every four seconds while active. **Complete** and **Skip** invalidate the QR. **Pause** stops new entries and calls. Passes are called in issue order, with lane labels for staff. Wait estimates assume two minutes per group ahead.
+3. Use **Call next**. The visitor page should update without a reload. **Complete** and **Skip** invalidate the QR. **Pause** stops new entries and calls. Passes are called in issue order, with lane labels for staff. Wait estimates assume two minutes per group ahead.
 4. Publish a visitor notice, review enquiries or check the hourly report. CSV downloads the hourly totals. Use the print dialog for PDF. Drill assignments and acknowledgements are practice records and do not contact responders.
 5. In **CCTV Analyzer**, upload a JPG, PNG or WebP, or connect a permitted device camera. Multiple local cameras can be displayed together on supported devices. Select one frame at a time, review the estimate and confirm the zone and capture time. Compare the latest counts in the dashboard and maps. Direct network CCTV integration is not included.
 
@@ -57,7 +52,7 @@ Issued passes, queue changes and reviewed counts come from SQLite and stay share
 
 SQLite stores demo accounts, passes, enquiries, drill records and estimates at `~/.sompath/local.sqlite` by default. Set `SOMPATH_DB` to a writable path outside the project to choose another location. Sessions last 24 hours. Both browsers must use the same server. Existing remote data is not imported.
 
-Run `npm run build` then `npm run preview` to try the installable web app on localhost. The Node API is required, so serving only the dist folder will not support sign-in. On supported browsers, install from the browser menu. **Save pass** downloads a PNG and stores an offline copy for up to a day on that browser. Once the service worker is active, opening the app offline shows the saved copy. Reconnect to confirm status. Sign-out removes the browser copy. Delete downloaded files separately on shared devices.
+Run `npm run build` then `npm run preview` to try the local test build on loopback port 4173. The Node API is required, so serving only the dist folder will not support sign-in. On supported browsers, install from the browser menu. **Save pass** downloads a PNG and stores an offline copy for up to a day on that browser. Once the service worker is active, opening the app offline shows the saved copy. Reconnect to confirm status. Sign-out removes the browser copy. Delete downloaded files separately on shared devices.
 
 ## Reviewing large crowds
 

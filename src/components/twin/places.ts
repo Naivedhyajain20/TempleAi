@@ -385,7 +385,7 @@ export const places = [
   ),
   poi(
     "parking",
-    "Public parking|पार्किंग|પાર્કિંગ",
+    "North parking · Zone A|उत्तर पार्किंग · ज़ोन A|ઉત્તર પાર્કિંગ · ઝોન A",
     8,
     [-96, 2, 77],
     ParkingSquare,

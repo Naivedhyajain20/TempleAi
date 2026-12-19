@@ -1,36 +1,61 @@
+import { EventEmitter } from "node:events";
 import { demoPhones } from "../src/lib/demoPhones.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { createApi } from "../server/api.mjs";
-test("demo codes expire, rotate and cannot be replayed, staff controls shared queue", async (t) => {
+function newClient(handle, onCookie = () => {}) {
+  let cookie = "";
+  return async (path, data = {}, status = 200) => {
+    const req = Readable.from([JSON.stringify(data)]);
+    Object.assign(req, {
+      method: "POST",
+      url: "/" + path,
+      headers: { cookie, "content-type": "application/json" },
+    });
+    let result;
+    const res = {
+      statusCode: 200,
+      setHeader(k, v) {
+        if (k === "Set-Cookie") {
+          cookie = v.split(";")[0];
+          onCookie(v);
+        }
+      },
+      end(s) {
+        result = JSON.parse(s);
+      },
+    };
+    await handle(req, res);
+    assert.equal(res.statusCode, status, path + " " + (result?.error || ""));
+    return result;
+  };
+}
+
+function configureTestEnv(t, production = false) {
+  const keys = [
+    "NODE_ENV",
+    "SOMPATH_ADMIN_USERNAME",
+    "SOMPATH_ADMIN_PASSWORD",
+    "SOMPATH_DEVOTEE_PINS",
+  ];
+  const original = new Map(keys.map((k) => [k, process.env[k]]));
+  for (const key of keys) delete process.env[key];
+  process.env.NODE_ENV = production ? "production" : "test";
+  t.after(() => {
+    for (const [key, value] of original) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
+
+test("only five assigned numbers can sign in, challenges expire, and staff controls the shared queue", async (t) => {
+  configureTestEnv(t);
   let time = Date.now();
   const handle = createApi(":memory:", () => time);
   t.after(() => handle.close());
-  function client() {
-    let cookie = "";
-    return async (path, data = {}, status = 200) => {
-      const req = Readable.from([JSON.stringify(data)]);
-      Object.assign(req, {
-        method: "POST",
-        url: "/" + path,
-        headers: { cookie, "content-type": "application/json" },
-      });
-      let result;
-      const res = {
-        statusCode: 200,
-        setHeader(k, v) {
-          if (k === "Set-Cookie") cookie = v.split(";")[0];
-        },
-        end(s) {
-          result = JSON.parse(s);
-        },
-      };
-      await handle(req, res);
-      assert.equal(res.statusCode, status, path + " " + (result?.error || ""));
-      return result;
-    };
-  }
+  const client = () => newClient(handle);
   const guest = client(),
     staff = client(),
     other = client();
@@ -48,15 +73,14 @@ test("demo codes expire, rotate and cannot be replayed, staff controls shared qu
     await visitor("verify", { phone, token }, 400);
     await visitor("logout");
   }
-  const phone = "+919000000009";
+  const unlisted = "+919000000009";
+  await guest("otp", { phone: unlisted }, 400);
+  await guest("verify", { phone: unlisted, token: "999999" }, 400);
+  const phone = "+910000000000";
   const issue = async () => (await guest("otp", { phone })).demoCode;
-  const first = await issue(),
-    second = await issue();
-  assert.match(first, /^\d{6}$/);
-  assert.notEqual(first, second);
-  await guest("verify", { phone, token: first }, 400);
+  const first = await issue();
   time += 120001;
-  await guest("verify", { phone, token: second }, 400);
+  await guest("verify", { phone, token: first }, 400);
   const token = await issue();
   const user = await guest("verify", { phone, token, name: "Visitor" });
   await other("verify", { phone, token }, 400);
@@ -64,11 +88,12 @@ test("demo codes expire, rotate and cannot be replayed, staff controls shared qu
   await guest("control", { action: "next" }, 400);
   await guest("publish", {}, 400);
   const admin = {
-    email: process.env.SOMPATH_ADMIN_EMAIL || "admin@sompath.test",
-    password: process.env.SOMPATH_ADMIN_PASSWORD || "SomPath@2026",
+    username: "admin",
+    password: "SomPath@2026",
   };
   await staff("admin", { ...admin, password: "wrong password" }, 400);
-  await staff("admin", admin);
+  await staff("admin", { ...admin, username: "admin@sompath.test" }, 400);
+  assert.equal((await staff("admin", admin)).role, "admin");
   const join = { label: "Family", partySize: 3, lane: "General" };
   await guest("join", join);
   await guest("join", join, 400);
@@ -101,15 +126,114 @@ test("demo codes expire, rotate and cannot be replayed, staff controls shared qu
   });
   await guest("report", {}, 400);
   assert.equal((await staff("report")).messages.length, 1);
-  await other("signup", {
+  const oldLogin = {
+    email: "riya@example.test",
+    password: "old password",
     name: "Riya",
-    email: "riya@example.test",
-    password: "demo email pass",
+  };
+  await other("signup", oldLogin, 400);
+  await other("login", oldLogin, 400);
+  assert.equal(await other("me"), null);
+});
+
+test("production rejects demo credentials, hides PINs, throttles logins and sets secure cookies", async (t) => {
+  configureTestEnv(t, true);
+  assert.throws(() => createApi(":memory:"), /SOMPATH_ADMIN_USERNAME/);
+  process.env.SOMPATH_ADMIN_USERNAME = "desk";
+  process.env.SOMPATH_ADMIN_PASSWORD = "SomPath@2026";
+  assert.throws(() => createApi(":memory:"), /SOMPATH_ADMIN_PASSWORD/);
+  process.env.SOMPATH_ADMIN_PASSWORD = "production-test-only";
+  assert.throws(() => createApi(":memory:"), /SOMPATH_DEVOTEE_PINS/);
+  process.env.SOMPATH_DEVOTEE_PINS = [...demoPhones.values()].join(",");
+  assert.throws(() => createApi(":memory:"), /SOMPATH_DEVOTEE_PINS/);
+  process.env.SOMPATH_DEVOTEE_PINS = "011112,222223,333334,444445,555556";
+  let time = Date.now();
+  const handle = createApi(":memory:", () => time);
+  t.after(() => handle.close());
+  let cookie;
+  const guest = newClient(handle, (v) => {
+    cookie = v;
   });
-  await other("logout");
-  await other("login", {
-    email: "riya@example.test",
-    password: "demo email pass",
+  const phone = "+911234567890";
+  for (let i = 0; i < 5; i++) {
+    assert.deepEqual(await guest("otp", { phone }), {});
+    await guest("verify", { phone, token: demoPhones.get(phone) }, 400);
+  }
+  assert.match((await guest("otp", { phone }, 400)).error, /Too many/);
+  time += 60001;
+  assert.deepEqual(await guest("otp", { phone }), {});
+  assert.equal(
+    (await guest("verify", { phone, token: "011112" })).role,
+    "devotee",
+  );
+  assert.match(cookie, /; Secure/);
+  assert.match(cookie, /; HttpOnly/);
+  const admin = {
+    username: "desk",
+    password: process.env.SOMPATH_ADMIN_PASSWORD,
+  };
+  const staff = newClient(handle);
+  for (let i = 0; i < 10; i++)
+    await staff("admin", { ...admin, password: "wrong" }, 400);
+  assert.match((await staff("admin", admin, 400)).error, /Too many/);
+  time += 60001;
+  assert.equal((await staff("admin", admin)).role, "admin");
+  time += 86400001;
+  assert.equal(await staff("me"), null);
+  assert.equal(await guest("me"), null);
+});
+
+test("staff and phone streams resync, publish only committed signals and keep private data out", async (t) => {
+  configureTestEnv(t);
+  const handle = createApi(":memory:");
+  t.after(() => handle.close());
+  let staffCookie;
+  const staff = newClient(handle, (raw) => {
+    staffCookie = raw.split(";")[0];
   });
-  assert.equal((await other("me")).name, "Riya");
+  const visitor = newClient(handle);
+  await staff("admin", { username: "admin", password: "SomPath@2026" });
+  async function watch(cookie = "") {
+    const messages = [];
+    const res = Object.assign(new EventEmitter(), {
+      setHeader() {},
+      writeHead(code, headers) {
+        assert.equal(code, 200);
+        assert.match(headers["Content-Type"], /^text\/event-stream/);
+      },
+      write(text) {
+        messages.push(text.split("data: ")[1].trim());
+        return true;
+      },
+      end() {
+        this.emit("close");
+      },
+    });
+    await handle({ method: "GET", url: "/events", headers: { cookie } }, res);
+    return { messages, res };
+  }
+  const phone = await watch();
+  const desk = await watch(staffCookie);
+  await staff("control", { action: "notice", text: "Gate B" });
+  await staff("publish", { zone: "parking-north", people: 501 }, 400);
+  await staff("publish", { zone: "parking-north", people: 0 });
+  await staff("publish", { zone: "main-gate", people: 295 });
+  assert.equal((await visitor("readings")).length, 2);
+  const phoneNo = "+910000000000";
+  const { demoCode } = await visitor("otp", { phone: phoneNo });
+  await visitor("verify", { phone: phoneNo, token: demoCode });
+  await visitor("contact", {
+    name: "Private",
+    email: "person@example.org",
+    message: "Private message",
+  });
+  assert.deepEqual(phone.messages, ["sync", "queue", "readings", "readings"]);
+  assert.deepEqual(desk.messages, [...phone.messages, "report"]);
+  phone.res.end();
+  await staff("control", { action: "pause" });
+  assert.equal(phone.messages.length, 4);
+  assert.deepEqual((await watch()).messages, ["sync"]);
+  const fresh = await visitor("queue");
+  assert.equal(fresh.paused, true);
+  assert.equal(fresh.notice, "Gate B");
 });

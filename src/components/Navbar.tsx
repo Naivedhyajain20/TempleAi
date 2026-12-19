@@ -169,7 +169,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
               </div>
             ) : (
               <div className="flex items-center gap-2 shrink-0">
-                {!user || user.authMethod === "guest" ? (
+                {!user ? (
                   <Button
                     type="button"
                     size="sm"
@@ -301,7 +301,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                       className="rounded-xl w-full font-semibold"
                     >
                       <Shield className="w-4 h-4 mr-2" aria-hidden="true" />
-                      Command Modal
+                      Operations overview
                     </Button>
                     <Button
                       type="button"
@@ -329,7 +329,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                   </>
                 ) : (
                   <>
-                    {!user || user.authMethod === "guest" ? (
+                    {!user ? (
                       <Button
                         type="button"
                         onClick={() => {
@@ -339,7 +339,7 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
                         className="rounded-xl w-full font-semibold"
                       >
                         <UserCheck className="w-4 h-4 mr-2" aria-hidden="true" />
-                        Sign In / Sign Up
+                        Sign in
                       </Button>
                     ) : (
                       <Button
@@ -376,13 +376,13 @@ const Navbar: React.FC<NavbarProps> = ({ onSectionChange, activeSection }) => {
         </AnimatePresence>
       </div>
 
-      <AdminDialog open={adminOpen} onOpenChange={setAdminOpen} />
+      {portalMode === "admin" && user?.role === "admin" && <AdminDialog open={adminOpen} onOpenChange={setAdminOpen} />}
 
       <Dialog open={authModalOpen} onOpenChange={setAuthModalOpen}>
         <DialogContent className="max-w-md p-0 bg-transparent border-none shadow-none rounded-3xl">
           <DialogHeader className="sr-only">
             <DialogTitle>SomPath Account Sign In</DialogTitle>
-            <DialogDescription>Sign in or sign up with Phone OTP or Email</DialogDescription>
+            <DialogDescription>Sign in with your assigned mobile number and PIN.</DialogDescription>
           </DialogHeader>
           <AuthForm onAuthenticated={() => setAuthModalOpen(false)} />
         </DialogContent>

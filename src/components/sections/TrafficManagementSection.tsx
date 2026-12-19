@@ -1,5 +1,5 @@
-import { useSimulation } from "../twin/useSimulation";
-import { nextDeparture } from "../twin/observations";
+import { useReadings } from "../twin/useReadings";
+import { nextDeparture, parkingLots, countTime, freshMinutes } from "../twin/observations";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CarFront, Bus, Footprints, MapPin, ArrowRight } from "lucide-react";
@@ -10,27 +10,6 @@ import { cn } from "@/lib/utils";
 import { useSomPath } from "@/contexts/SomPathContext";
 
 type TravelMode = "car" | "shuttle" | "walking";
-
-const PARKING_ZONES = [
-  {
-    name: "Zone A · North Pilgrim Lot",
-    capacity: 500,
-    walkTime: "6 min walk to North Gate",
-    note: "Cars, SUVs & family vans",
-  },
-  {
-    name: "Zone B · East Two-Wheeler Bay",
-    capacity: 240,
-    walkTime: "3 min walk to East Gate",
-    note: "Two-wheelers & cycles",
-  },
-  {
-    name: "Zone C · Senior & Priority Drop",
-    capacity: 60,
-    walkTime: "2 min step-free ramp to South Gate",
-    note: "Wheelchair & senior drop-off",
-  },
-];
 
 const SHUTTLE_ROUTES = [
   {
@@ -73,7 +52,7 @@ const WALKING_CORRIDORS = [
 
 const TrafficManagementSection = () => {
   const { navigateToSection } = useSomPath();
-  const { parking } = useSimulation();
+  const { zones, pending, error } = useReadings();
   const now = Date.now();
   const [mode, setMode] = useState<TravelMode>("car");
 
@@ -87,15 +66,14 @@ const TrafficManagementSection = () => {
                 <CarFront className="w-5 h-5" />
               </span>
               <Badge variant="outline" className="text-xs font-semibold">
-                Sample arrival estimates · updates every 15s
+                Staff parking updates
               </Badge>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
               Traffic, parking & arrival routes
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Choose how you are arriving to see sample parking availability, shuttle drop-offs, or
-              pedestrian paths to the gates. Live occupancy is unavailable. Check signs on arrival.
+              Counts show the last staff check within {freshMinutes} minutes. Spaces may change. Check signs on arrival. Shuttle times and walking routes are illustrative.
             </p>
           </div>
 
@@ -152,18 +130,19 @@ const TrafficManagementSection = () => {
           >
         {mode === "car" && (
           <div className="grid md:grid-cols-3 gap-5">
-            {PARKING_ZONES.map((zone, index) => {
-              const available = zone.capacity - parking[index];
+            {parkingLots.map(zone => {
+              const recent = zones.find(z => z.id === zone.id);
+              const available = recent ? Math.max(0, zone.capacity - recent.currentCount) : 0;
               const availablePct = Math.round((available / zone.capacity) * 100);
               const isTight = availablePct < 35;
               return (
-                <div key={zone.name} className="liquid-glass-dense rounded-3xl p-5 space-y-4">
+                <div key={zone.place} className="liquid-glass-dense rounded-3xl p-5 space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-bold text-base">{zone.name}</h3>
+                      <h3 className="font-bold text-base">{zone.place}</h3>
                       <p className="text-xs text-muted-foreground mt-0.5">{zone.note}</p>
                     </div>
-                    <Badge
+                    {recent && <Badge
                       className={cn(
                         "text-[11px] font-semibold tabular-data",
                         isTight
@@ -172,13 +151,14 @@ const TrafficManagementSection = () => {
                       )}
                       variant="outline"
                     >
-                      {isTight ? "Filling" : "Open"}
-                    </Badge>
+                      {available === 0 ? "Full" : isTight ? "Limited" : "Available"}
+                    </Badge>}
                   </div>
 
-                  <div className="space-y-1.5 tabular-data">
+                  {!recent ? <p role="status" className="text-sm text-muted-foreground">{error ? "Updates unavailable. Check signs on arrival." : pending ? "Checking availability…" : "No recent parking count"}</p> :
+                  <div className="space-y-1.5 tabular-data" role="status">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">Spots available (sample)</span>
+                      <span className="text-muted-foreground">Free spaces</span>
                       <span className="font-bold">
                         {available} / {zone.capacity} ({availablePct}%)
                       </span>
@@ -189,7 +169,7 @@ const TrafficManagementSection = () => {
                       aria-valuenow={availablePct}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      aria-label={`${zone.name} availability ${availablePct}%`}
+                      aria-label={`${zone.place} availability ${availablePct}%`}
                     >
                       <div
                         className={cn(
@@ -199,7 +179,8 @@ const TrafficManagementSection = () => {
                         style={{ transform: `scaleX(${availablePct / 100})` }}
                       />
                     </div>
-                  </div>
+                    <p className="text-xs text-muted-foreground">Checked <time dateTime={recent.capturedAt}>{countTime(recent.capturedAt)}</time></p>
+                  </div>}
 
                   <div className="pt-2 border-t border-border flex items-center gap-2 text-xs text-muted-foreground">
                     <MapPin className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
@@ -227,7 +208,7 @@ const TrafficManagementSection = () => {
                   <div className="p-2.5 rounded-xl bg-muted/60">
                     <dt className="text-muted-foreground">Departure Schedule (Sample)</dt>
                     <dd className="font-semibold mt-0.5 tabular-data">{shuttle.cadence}</dd>
-                    <dd className="text-primary mt-1">Next departure · {nextDeparture(now, shuttle.schedule)}</dd>
+                    <dd className="text-primary mt-1">Scheduled · {nextDeparture(now, shuttle.schedule)}</dd>
                   </div>
                   <div className="p-2.5 rounded-xl bg-muted/60">
                     <dt className="text-muted-foreground">Drop-off</dt>

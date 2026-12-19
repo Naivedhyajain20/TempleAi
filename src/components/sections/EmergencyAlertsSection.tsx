@@ -83,18 +83,19 @@ const EmergencyAlertsSection = () => {
   const query = useQuery({
     queryKey: key,
     queryFn: async () =>
-      (await api<DrillIncident[] | null>("drills")) ?? INITIAL_DRILLS,
-    refetchInterval: 10000,
+      api<DrillIncident[] | null>("drills"),
+    refetchInterval: 30000,
   });
   const incidents = query.data ?? INITIAL_DRILLS;
   const save = useMutation({
     mutationFn: (list: DrillIncident[]) =>
-      api<DrillIncident[]>("drills", { list }),
+      api<DrillIncident[]>("drills", { list, previous: query.data }),
     onSuccess: (list) => {
       cache.setQueryData(key, list);
       toast.success("Drill saved");
     },
-    onError: () => toast.error("Could not save drill"),
+    onError: (error) => { toast.error(error.message); void query.refetch(); },
+    networkMode: "always",
   });
   function setIncidents(
     value: DrillIncident[] | ((old: DrillIncident[]) => DrillIncident[]),
@@ -104,7 +105,7 @@ const EmergencyAlertsSection = () => {
   const [selectedId, setSelectedId] = useState<string>(INITIAL_DRILLS[0].id);
   const [filterStatus, setFilterStatus] = useState<"all" | "open">("all");
 
-  if (!query.data)
+  if (query.data === undefined)
     return (
       <p role="status">
         {query.isError ? "Drills unavailable" : "Loading drills…"}
@@ -145,14 +146,14 @@ const EmergencyAlertsSection = () => {
                 <ShieldAlert className="w-5 h-5" />
               </span>
               <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 text-xs font-semibold">
-                Drill Mode · Local Practice Only
+                Staff practice · No public alert
               </Badge>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
               Safety Alerts & Drill Inbox
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Select a local drill scenario, review assigned responders, and
+              Select a staff drill scenario, review assigned responders, and
               acknowledge it to test coordination.
             </p>
           </div>

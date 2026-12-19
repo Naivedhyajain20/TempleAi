@@ -26,6 +26,79 @@ const locations = [
   ["south-exit", "South Exit Corridor", "Exit Flow", 1000, 0.34],
 ] as const;
 
+export const parkingLots = [
+  {
+    id: "parking-north",
+    place: "Zone A · North Pilgrim Lot",
+    capacity: 500,
+    walkTime: "6 min walk to North Gate",
+    note: "Cars, SUVs & family vans",
+  },
+  {
+    id: "parking-east",
+    place: "Zone B · East Two-Wheeler Bay",
+    capacity: 240,
+    walkTime: "3 min walk to East Gate",
+    note: "Two-wheelers & cycles",
+  },
+  {
+    id: "parking-drop",
+    place: "Zone C · Senior & Priority Drop",
+    capacity: 60,
+    walkTime: "2 min step-free ramp to South Gate",
+    note: "Wheelchair & senior drop-off",
+  },
+];
+
+export const crowdSites = locations
+  .filter(([id]) => id !== "parking-north")
+  .map(([id, place, zoneGroup, capacity]) => ({
+    id,
+    place,
+    zoneGroup,
+    capacity,
+  }));
+
+export const countSites = [
+  ...crowdSites,
+  ...parkingLots.map((lot) => ({ ...lot, zoneGroup: "Parking" })),
+];
+
+export type Reading = { zone: string; captured_at: string; people: number };
+export const freshMinutes = 15;
+
+export function countTime(iso: string) {
+  return (
+    new Date(iso).toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "Asia/Kolkata",
+    }) + " IST"
+  );
+}
+
+// The API sorts newest first. A reported zero is distinct from an unreported zone.
+export function currentCounts(readings: Reading[], now: number) {
+  return countSites.flatMap((site) => {
+    const row = readings.find((item) => item.zone === site.id);
+    if (!row || Date.parse(row.captured_at) <= now - freshMinutes * 60000)
+      return [];
+    const load = row.people / site.capacity;
+    const status: PlaceCrowd["status"] =
+      load >= 0.85 ? "High Alert" : load >= 0.65 ? "Busy" : "Normal";
+    return [
+      {
+        ...site,
+        currentCount: row.people,
+        capturedAt: row.captured_at,
+        status,
+      },
+    ];
+  });
+}
+
 const schedule = [
   ["06:00", 1250],
   ["08:00", 2480],

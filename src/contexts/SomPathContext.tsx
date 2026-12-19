@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+import { useLiveUpdates } from "./useLiveUpdates";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useVisitQueue } from "./useVisitQueue";
 import type { SiteLanguage } from "@/lib/i18n";
@@ -47,10 +49,10 @@ export const ALL_SECTION_IDS: SectionId[] = [
 export interface SomPathUser {
   id: string;
   name: string;
-  email?: string;
+  username?: string;
   phone?: string;
   role: "devotee" | "admin";
-  authMethod: "email" | "demo-otp" | "guest";
+  authMethod: "username" | "phone";
 }
 
 export interface ActiveQueueSummary {
@@ -74,17 +76,13 @@ interface SomPathContextValue {
   setLanguage: (lang: SiteLanguage) => void;
   activeQueueSummary: ActiveQueueSummary | null;
   queue: ReturnType<typeof useVisitQueue>;
+  connection: ReturnType<typeof useLiveUpdates>;
 
   user: SomPathUser | null;
   isAuthLoading: boolean;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
-  signInEmail: (email: string, password: string) => Promise<{ error?: string }>;
-  signUpEmail: (
-    name: string,
-    email: string,
-    password: string,
-  ) => Promise<{ error?: string }>;
+  signInStaff: (username: string, password: string) => Promise<{ error?: string }>;
   requestPhoneOtp: (
     phone: string,
   ) => Promise<{ error?: string; demoCode?: string }>;
@@ -96,6 +94,14 @@ interface SomPathContextValue {
   enterUserPortal: (section?: SectionId) => void;
   enterAdminPortal: (section?: SectionId) => void;
   signOut: () => Promise<void>;
+}
+
+function clearOfflinePass() {
+  try {
+    localStorage.removeItem("sompath.offline");
+  } catch {
+    /* Storage disabled */
+  }
 }
 
 const isSectionId = (value: string): value is SectionId =>
@@ -153,16 +159,30 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<SomPathUser | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const cache = useQueryClient();
-  const queue = useVisitQueue(user?.id);
+  const connection = useLiveUpdates(user?.id);
+  const queue = useVisitQueue(user?.id, connection === "live");
   const sessionVersion = React.useRef(0);
   useEffect(() => {
+    if (!queue.sessionChanged) return;
+    let active = true;
     const version = sessionVersion.current;
     api<SomPathUser | null>("me")
       .then((value) => {
-        if (sessionVersion.current === version) setUser(value);
+        if (active && sessionVersion.current === version) {
+          if (user) {
+            cache.clear();
+            clearOfflinePass();
+          }
+          setUser(value);
+        }
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        /* Retry when the next queue snapshot arrives. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [cache, queue.sessionChanged, queue.updatedAt, user]);
   const activeQueueSummary = queue.summary;
   const navigateToSection = useCallback(
     (
@@ -197,15 +217,15 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
     body: object,
   ): Promise<{ error?: string; demoCode?: string }> {
     setIsAuthLoading(true);
-    sessionVersion.current++;
     try {
       if (path === "otp") return await api<{ demoCode: string }>(path, body);
+      sessionVersion.current++;
       const next = await api<SomPathUser>(path, body);
-      localStorage.removeItem("sompath.offline");
+      clearOfflinePass();
       cache.clear();
       setUser(next);
       setAuthModalOpen(false);
-      if (next.role !== "admin") enterUserPortal();
+      if (next.role !== "admin" && portalMode === "landing") enterUserPortal();
       return {};
     } catch (e) {
       return { error: e instanceof Error ? e.message : "Sign in unavailable" };
@@ -216,17 +236,17 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
   const requestPhoneOtp = (phone: string) => authenticate("otp", { phone });
   const verifyPhoneOtp = (phone: string, token: string, name?: string) =>
     authenticate("verify", { phone, token, name });
-  const signInEmail = (email: string, password: string) =>
-    authenticate(portalMode === "admin" ? "admin" : "login", {
-      email,
-      password,
-    });
-  const signUpEmail = (name: string, email: string, password: string) =>
-    authenticate("signup", { name, email, password });
+  const signInStaff = (username: string, password: string) =>
+    authenticate("admin", { username, password });
   async function signOut() {
     sessionVersion.current++;
-    localStorage.removeItem("sompath.offline");
-    await api("logout");
+    clearOfflinePass();
+    try {
+      await api("logout");
+    } catch {
+      toast.error("Could not sign out. Reconnect and try again.");
+      return;
+    }
     cache.clear();
     setUser(null);
     setPortalMode("landing");
@@ -244,13 +264,14 @@ export const SomPathProvider: React.FC<{ children: React.ReactNode }> = ({
         setLanguage,
         activeQueueSummary,
         queue,
+        connection,
 
         user,
         isAuthLoading,
         authModalOpen,
         setAuthModalOpen,
-        signInEmail,
-        signUpEmail,
+        signInStaff,
+
         requestPhoneOtp,
         verifyPhoneOtp,
         enterUserPortal,

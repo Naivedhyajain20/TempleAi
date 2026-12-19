@@ -132,7 +132,7 @@ const AIAssistanceSection = () => {
       type:"ai", content:place.label+"\n"+place.description+"\nThe 3D map is illustrative. Confirm directions with staff.",
       facilityId:place.id,linkSection:"temple-map",linkLabel:"Show in 3D",suggestions:["Darshan timings","Facilities"]
     }
-    if (/queue wait/.test(lower)) return { type:"ai", content:"Open your queue pass to see the current demo wait.", linkSection:"queue-management", linkLabel:"View queue" };
+    if (/queue wait/.test(lower)) return { type:"ai", content:"Open your queue pass to see the current wait.", linkSection:"queue-management", linkLabel:"View queue" };
     let best: KnowledgeEntry | null = null;
     let maxMatches = 0;
 

@@ -1,3 +1,4 @@
+import LiveStatus from "@/components/LiveStatus";
 import { LANGUAGE_LABELS, SITE_COPY } from "@/lib/i18n";
 import AuthForm from "@/components/AuthForm";
 import { lazy, Suspense } from "react";
@@ -255,12 +256,10 @@ const Index = () => {
                     className="w-3.5 h-3.5 text-primary"
                     aria-hidden="true"
                   />
-                  {user?.authMethod === "guest"
-                    ? "Local demo"
-                    : "Staff console"}
+                  Staff console
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Reviewed snapshots, samples and local drills.
+                  Shared queue, parking and crowd updates.
                 </p>
               </div>
               <Button
@@ -297,6 +296,7 @@ const Index = () => {
 
           {/* Main Admin Workspace Stage */}
           <main className="flex-1 min-w-0 px-1 sm:px-4 xl:px-5 py-4 flex flex-col justify-between">
+            <LiveStatus />
             <div className="flex-1">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -370,8 +370,8 @@ const Index = () => {
                   </span>
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {activeQueueSummary.stage === "served"
-                    ? "Darshan completed"
+                  {activeQueueSummary.stage === "called"
+                    ? "Your turn · Open pass"
                     : `Est. ~${activeQueueSummary.waitMinutes}m · Tap to view`}
                 </div>
               </div>
@@ -387,6 +387,7 @@ const Index = () => {
       </div>
 
       <main className="relative z-10 min-h-dvh w-full pt-20 flex flex-col">
+        <LiveStatus />
         <div className="flex-1">
           <AnimatePresence mode="wait">
             <motion.div

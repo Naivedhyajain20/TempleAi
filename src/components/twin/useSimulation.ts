@@ -3,9 +3,10 @@ import { interval, simulate, start } from "./observations";
 
 const getTick = () => Math.floor((Date.now() - start) / interval);
 
-export function useSimulation() {
+export function useSimulation(enabled = true) {
   const [tick, setTick] = useState(getTick);
   useEffect(() => {
+    if (!enabled) return;
     let timer: ReturnType<typeof setTimeout>;
     function update() {
       clearTimeout(timer);
@@ -18,6 +19,6 @@ export function useSimulation() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", update);
     };
-  }, []);
+  }, [enabled]);
   return useMemo(() => simulate(tick), [tick]);
 }

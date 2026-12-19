@@ -1,15 +1,77 @@
+import { createLiveFeed } from "./live.mjs";
 import { demoPhones } from "../src/lib/demoPhones.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
   randomBytes,
-  randomInt,
-  scryptSync,
+  createHmac,
+  createHash,
   timingSafeEqual,
 } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+const parkingLimits = new Map([
+  ["parking-north", 500],
+  ["parking-east", 240],
+  ["parking-drop", 60],
+]);
+const zones = new Set([
+  "main-gate",
+  "garbhagriha",
+  "washrooms",
+  "prasad-hall",
+  "water-plaza",
+  "south-exit",
+  ...parkingLimits.keys(),
+]);
 const secret = () => randomBytes(24).toString("hex");
+const digest = (value) => createHash("sha256").update(value).digest();
+function matches(value, expected) {
+  return (
+    typeof value === "string" &&
+    timingSafeEqual(digest(value), digest(expected))
+  );
+}
+function credentials() {
+  const production = process.env.NODE_ENV === "production";
+  const username =
+    process.env.SOMPATH_ADMIN_USERNAME?.trim().toLowerCase() ||
+    (production ? "" : "admin");
+  const password =
+    process.env.SOMPATH_ADMIN_PASSWORD || (production ? "" : "SomPath@2026");
+  if (!username || username.length > 64)
+    throw Error("Set SOMPATH_ADMIN_USERNAME to a username of 1–64 characters.");
+  if (
+    password.length > 128 ||
+    password.trim().length < (production ? 12 : 6) ||
+    (production && password === "SomPath@2026")
+  )
+    throw Error(
+      "Set SOMPATH_ADMIN_PASSWORD to a private password of 12–128 characters.",
+    );
+  const localPins = [...demoPhones.values()];
+  const codes =
+    process.env.SOMPATH_DEVOTEE_PINS?.split(",").map((pin) => pin.trim()) ??
+    (production ? [] : localPins);
+  if (
+    codes.length !== demoPhones.size ||
+    new Set(codes).size !== codes.length ||
+    codes.some(
+      (pin) => !/^\d{6}$/.test(pin) || (production && localPins.includes(pin)),
+    )
+  )
+    throw Error(
+      "Set SOMPATH_DEVOTEE_PINS to five distinct six-digit PINs separated by commas. Replace all demo PINs in production.",
+    );
+  const pins = new Map(
+    [...demoPhones.keys()].map((phone, i) => [phone, codes[i]]),
+  );
+  // A credential rotation invalidates previous sessions without storing the keys.
+  const key = digest(JSON.stringify([production, username, password, ...pins]));
+  const sessionHash = (token) =>
+    createHmac("sha256", key).update(token).digest("hex");
+  return { production, username, password, pins, sessionHash };
+}
 class Problem extends Error {}
 function requireThat(ok, msg = "Invalid request") {
   if (!ok) throw new Problem(msg);
@@ -29,33 +91,58 @@ function localPath() {
   return join(dir, "local.sqlite");
 }
 export function createApi(path = localPath(), now = Date.now) {
+  const { production, username, password, pins, sessionHash } = credentials();
   const db = new DatabaseSync(path);
   db.exec(`
  PRAGMA journal_mode=WAL;
  PRAGMA busy_timeout=3000;
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT,email TEXT UNIQUE,phone TEXT UNIQUE,password TEXT);
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires INTEGER);
+ CREATE TABLE IF NOT EXISTS auth_failures(bucket TEXT PRIMARY KEY,failures INTEGER,expires INTEGER);
  CREATE TABLE IF NOT EXISTS codes(phone TEXT PRIMARY KEY,code TEXT,expires INTEGER,tries INTEGER);
  CREATE TABLE IF NOT EXISTS passes(number INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT,label TEXT,partySize INTEGER,lane TEXT,stage TEXT,qr TEXT UNIQUE,created INTEGER);
  CREATE UNIQUE INDEX IF NOT EXISTS active ON passes(owner) WHERE stage IN ('waiting','called');
+ CREATE UNIQUE INDEX IF NOT EXISTS only_one_called ON passes(stage) WHERE stage='called';
+ CREATE INDEX IF NOT EXISTS passes_by_owner ON passes(owner,number DESC);
+ CREATE INDEX IF NOT EXISTS passes_by_creation ON passes(created);
+ CREATE INDEX IF NOT EXISTS passes_by_stage ON passes(stage,number);
  CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
  CREATE TABLE IF NOT EXISTS readings(zone TEXT,captured_at TEXT,people INTEGER,PRIMARY KEY(zone,captured_at));
+ CREATE INDEX IF NOT EXISTS recent ON readings(captured_at DESC);
  CREATE TABLE IF NOT EXISTS enquiries(name TEXT,email TEXT,message TEXT,created INTEGER);
  CREATE TABLE IF NOT EXISTS history(action TEXT,created INTEGER);
  `);
+  const live = createLiveFeed();
   const one = (sql, ...p) => db.prepare(sql).get(...p),
     all = (sql, ...p) => db.prepare(sql).all(...p),
     run = (sql, ...p) => db.prepare(sql).run(...p);
   const get = (k) => one("SELECT v FROM settings WHERE k=?", k)?.v;
   const set = (k, v) =>
     run("INSERT OR REPLACE INTO settings VALUES (?,?)", k, v);
-  const adminEmail =
-    process.env.SOMPATH_ADMIN_EMAIL?.toLowerCase() || "admin@sompath.test";
-  const password = process.env.SOMPATH_ADMIN_PASSWORD || "SomPath@2026";
+  function checkLimit(bucket, max, time) {
+    const record = one(
+      "SELECT failures,expires FROM auth_failures WHERE bucket=?",
+      bucket,
+    );
+    requireThat(
+      !record || record.expires <= time || record.failures < max,
+      "Too many attempts. Wait one minute and try again.",
+    );
+  }
+  function failedAttempt(bucket, time) {
+    run("DELETE FROM auth_failures WHERE expires<=?", time);
+    run(
+      `INSERT INTO auth_failures VALUES (?,1,?)
+         ON CONFLICT(bucket) DO UPDATE SET failures=failures+1`,
+      bucket,
+      time + 60000,
+    );
+  }
   const audit = (action) =>
     run("INSERT INTO history VALUES (?,?)", action, now());
   const active = "stage IN ('called','waiting')";
-  function handle(route, b, token, cookie) {
+  function handle(route, b, rawToken, cookie, peer) {
+    const token = sessionHash(rawToken);
     const time = now();
     const owner = one(
       "SELECT owner FROM sessions WHERE token=? AND expires>?",
@@ -68,19 +155,24 @@ export function createApi(path = localPath(), now = Date.now) {
           id,
           name: "Temple staff",
           role: "admin",
-          authMethod: "email",
-          email: adminEmail,
+          authMethod: "username",
+          username,
         };
       if (!id) return null;
-      const u = one("SELECT id,name,email,phone FROM users WHERE id=?", id);
-      return u
-        ? { ...u, role: "devotee", authMethod: u.phone ? "demo-otp" : "email" }
+      const u = one("SELECT id,name,phone FROM users WHERE id=?", id);
+      return pins.has(u?.phone)
+        ? { ...u, role: "devotee", authMethod: "phone" }
         : null;
     }
     function login(id) {
       const next = secret();
       run("DELETE FROM sessions WHERE token=? OR expires<=?", token, time);
-      run("INSERT INTO sessions VALUES (?,?,?)", next, id, time + 86400000);
+      run(
+        "INSERT INTO sessions VALUES (?,?,?)",
+        sessionHash(next),
+        id,
+        time + 86400000,
+      );
       cookie(next);
       return profile(id);
     }
@@ -92,30 +184,34 @@ export function createApi(path = localPath(), now = Date.now) {
     }
     if (route === "otp" || route === "verify") {
       const phone = field(b.phone, 16);
-      requireThat(/^\+[1-9]\d{7,14}$/.test(phone), "Enter a valid number.");
-      const old = one("SELECT * FROM codes WHERE phone=?", phone);
+      requireThat(
+        pins.has(phone),
+        "Use one of the five assigned mobile numbers.",
+      );
+      checkLimit(phone, 5, time);
       if (route === "otp") {
-        let code = demoPhones.get(phone);
-        if (!code) {
-          do {
-            code = String(randomInt(100000, 1000000));
-          } while (code === old?.code);
-        }
         run("DELETE FROM codes WHERE expires<=?", time);
         run(
-          "INSERT OR REPLACE INTO codes VALUES (?,?,?,5)",
+          "INSERT OR REPLACE INTO codes VALUES (?,'pending',?,5)",
           phone,
-          code,
           time + 120000,
         );
-        return { demoCode: code };
+        return production ? {} : { demoCode: pins.get(phone) };
       }
+      const old = one(
+        "SELECT expires,tries FROM codes WHERE phone=? AND code='pending'",
+        phone,
+      );
       requireThat(
         old && old.expires > time && old.tries > 0,
-        "Request a new code.",
+        "Start sign-in again.",
       );
-      run("UPDATE codes SET tries=tries-1 WHERE phone=?", phone);
-      requireThat(old.code === b.token, "Incorrect code.");
+      if (!matches(b.token, pins.get(phone))) {
+        run("UPDATE codes SET tries=tries-1 WHERE phone=?", phone);
+        failedAttempt(phone, time);
+        throw new Problem("Incorrect code.");
+      }
+      run("DELETE FROM auth_failures WHERE bucket=?", phone);
       const name = field(b.name || "Devotee");
       run("DELETE FROM codes WHERE phone=?", phone);
       run(
@@ -128,45 +224,29 @@ export function createApi(path = localPath(), now = Date.now) {
         run("UPDATE users SET name=? WHERE phone=?", name, phone);
       return login(one("SELECT id FROM users WHERE phone=?", phone).id);
     }
-    if (["admin", "login", "signup"].includes(route)) {
-      const email = emailOf(b.email);
-      requireThat(
-        typeof b.password === "string" &&
-          b.password.length >= 6 &&
-          b.password.length <= 128,
-        "Use 6–128 characters.",
-      );
-      const invalid = "Email or password is incorrect.";
-      if (route === "admin") {
-        requireThat(email === adminEmail && password === b.password, invalid);
-        audit("Staff signed in");
-        return login("admin");
+    if (route === "admin") {
+      const bucket = "admin:" + peer;
+      checkLimit(bucket, 10, time);
+      const supplied =
+        typeof b.username === "string" ? b.username.trim().toLowerCase() : "";
+      if (!matches(b.password, password) || supplied !== username) {
+        failedAttempt(bucket, time);
+        throw new Problem("Username or password is incorrect.");
       }
-      requireThat(email !== adminEmail, "Use staff sign in.");
-      const existing = one(
-        "SELECT id,password FROM users WHERE email=?",
-        email,
-      );
-      const id = existing?.id || secret(),
-        hash = scryptSync(b.password, id, 32);
-      if (route === "signup") {
-        requireThat(!existing, "Email already registered.");
-        run(
-          "INSERT INTO users(id,name,email,password) VALUES (?,?,?,?)",
-          id,
-          field(b.name),
-          email,
-          hash.toString("hex"),
-        );
-      } else
-        requireThat(
-          existing &&
-            timingSafeEqual(hash, Buffer.from(existing.password, "hex")),
-          invalid,
-        );
-      return login(id);
+      run("DELETE FROM auth_failures WHERE bucket=?", bucket);
+      audit("Staff signed in");
+      return login("admin");
     }
+    if (route === "login" || route === "signup")
+      throw new Problem("Use your assigned mobile number.");
     if (route === "contact") {
+      requireThat(owner, "Sign in to submit your enquiry.");
+      const key = "message:" + owner;
+      requireThat(
+        !get(key) || time - Number(get(key)) >= 15000,
+        "Please wait a few seconds before sending another enquiry.",
+      );
+      set(key, String(time));
       run(
         "INSERT INTO enquiries VALUES(?,?,?,?)",
         field(b.name, 100),
@@ -177,7 +257,14 @@ export function createApi(path = localPath(), now = Date.now) {
       return {};
     }
     if (route === "readings")
-      return all("SELECT * FROM readings ORDER BY captured_at DESC LIMIT 200");
+      return all(`WITH latest AS (
+        SELECT zone, max(captured_at) AS captured_at FROM readings GROUP BY zone
+      ), recent AS (
+        SELECT * FROM readings ORDER BY captured_at DESC LIMIT 200
+      )
+      SELECT * FROM recent UNION
+      SELECT r.* FROM readings r JOIN latest USING(zone,captured_at)
+      ORDER BY captured_at DESC`);
     const paused = get("paused") === "1";
     const called = one("SELECT number FROM passes WHERE stage='called'");
     const staff = owner === "admin";
@@ -200,6 +287,7 @@ export function createApi(path = localPath(), now = Date.now) {
             ).n
           : 0;
       return {
+        viewer: owner ?? null,
         passes,
         paused,
         ahead,
@@ -238,13 +326,15 @@ export function createApi(path = localPath(), now = Date.now) {
           secret(),
           time,
         );
-      } else
-        run(
+      } else {
+        const changed = run(
           "UPDATE passes SET stage='cancelled' WHERE owner=? AND number=? AND " +
             active,
           owner,
           Number(b.number),
         );
+        requireThat(changed.changes === 1, "This pass is no longer active.");
+      }
       return {};
     }
     requireThat(staff, "Staff sign in required.");
@@ -259,7 +349,29 @@ export function createApi(path = localPath(), now = Date.now) {
       };
     if (route === "drills") {
       if (b.list) {
-        requireThat(Array.isArray(b.list) && b.list.length <= 30);
+        requireThat(
+          Array.isArray(b.list) && b.list.length > 0 && b.list.length <= 30,
+        );
+        requireThat(
+          (get("drills") || "null") === JSON.stringify(b.previous ?? null),
+          "Drill updated on another device. Please retry.",
+        );
+        for (const item of b.list) {
+          requireThat(
+            item && ["Open Drill", "Acknowledged"].includes(item.status),
+          );
+          for (const key of [
+            "id",
+            "title",
+            "severity",
+            "zone",
+            "time",
+            "assignedTeam",
+            "summary",
+            "actionGuide",
+          ])
+            field(item[key], 500);
+        }
         set("drills", JSON.stringify(b.list));
         audit("Drill assignments updated");
       }
@@ -267,11 +379,12 @@ export function createApi(path = localPath(), now = Date.now) {
     }
     if (route === "publish") {
       const zone = field(b.zone),
-        ts = Date.parse(b.captured_at);
+        ts = b.captured_at === undefined ? time : Date.parse(b.captured_at);
+      requireThat(zones.has(zone), "Choose a known zone.");
       requireThat(
         Number.isInteger(b.people) &&
           b.people >= 0 &&
-          b.people <= 100000 &&
+          b.people <= (parkingLimits.get(zone) ?? 100000) &&
           Number.isFinite(ts) &&
           ts <= time + 60000,
       );
@@ -300,14 +413,18 @@ export function createApi(path = localPath(), now = Date.now) {
     }
     requireThat(route === "control");
     const action = b.action;
-    if (action === "notice")
+    if (action === "notice") {
+      requireThat(
+        typeof b.text === "string" && b.text.trim().length <= 160,
+        "Use a notice of up to 160 characters.",
+      );
       set(
         "notice",
         String(b.text || "")
           .trim()
           .slice(0, 160),
       );
-    else if (action === "pause" || action === "resume")
+    } else if (action === "pause" || action === "resume")
       set("paused", action === "pause" ? "1" : "0");
     else if (action === "next") {
       requireThat(
@@ -331,33 +448,84 @@ export function createApi(path = localPath(), now = Date.now) {
     audit("Queue • " + action + " #" + (b.number || ""));
     return {};
   }
+  const changes = new Map([
+    ["join", "queue"],
+    ["cancel", "queue"],
+    ["control", "queue"],
+    ["publish", "readings"],
+    ["scan", "report"],
+    ["contact", "report"],
+    ["drills", "drills"],
+  ]);
   const handler = async (req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (req.headers.origin)
+        requireThat(new URL(req.headers.origin).host === req.headers.host);
+      const token =
+        req.headers.cookie?.match(/(?:^|; *)sompath=([a-f0-9]+)/)?.[1] || "";
+      if (req.method === "GET" && req.url === "/events") {
+        const staff =
+          !!token &&
+          !!one(
+            "SELECT 1 FROM sessions WHERE token=? AND owner='admin' AND expires>?",
+            sessionHash(token),
+            now(),
+          );
+        return live.open(res, staff);
+      }
       requireThat(
         req.method === "POST" &&
           req.headers["content-type"] === "application/json",
       );
-      if (req.headers.origin)
-        requireThat(new URL(req.headers.origin).host === req.headers.host);
       let s = "";
       req.setEncoding("utf8");
       for await (const chunk of req) {
         s += chunk;
         requireThat(s.length < 32000);
       }
-      const token =
-        req.headers.cookie?.match(/(?:^|; *)sompath=([a-f0-9]+)/)?.[1] || "";
-      const result = handle(req.url.slice(1), JSON.parse(s), token, (value) =>
-        res.setHeader(
-          "Set-Cookie",
-          "sompath=" +
-            value +
-            "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
-            (value ? 86400 : 0),
-        ),
-      );
+      const route = req.url.slice(1);
+      let body;
+      try {
+        body = JSON.parse(s);
+      } catch {
+        throw new Problem("Invalid JSON.");
+      }
+      requireThat(body && typeof body === "object" && !Array.isArray(body));
+      const topic =
+        route === "drills" && !body.list ? null : changes.get(route);
+      const execute = () =>
+        handle(
+          route,
+          body,
+          token,
+          (value) =>
+            res.setHeader(
+              "Set-Cookie",
+              "sompath=" +
+                value +
+                "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
+                (value ? 86400 : 0) +
+                (production ? "; Secure" : ""),
+            ),
+          (process.env.SOMPATH_TRUST_PROXY === "1" &&
+            req.headers["x-real-ip"]) ||
+            req.socket?.remoteAddress ||
+            "local",
+        );
+      let result;
+      if (topic) {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          result = execute();
+          db.exec("COMMIT");
+        } catch (error) {
+          if (db.isTransaction) db.exec("ROLLBACK");
+          throw error;
+        }
+        live.publish(topic);
+      } else result = execute();
       res.end(JSON.stringify(result));
     } catch (e) {
       res.statusCode = e instanceof Problem ? 400 : 500;
@@ -368,6 +536,9 @@ export function createApi(path = localPath(), now = Date.now) {
       );
     }
   };
-  handler.close = () => db.close();
+  handler.close = () => {
+    live.close();
+    if (db.isOpen) db.close();
+  };
   return handler;
 }

@@ -13,6 +13,7 @@ export interface Pass {
   stage: "waiting" | "called" | "served" | "skipped" | "cancelled";
 }
 interface Snapshot {
+  viewer: string | null;
   passes: Pass[];
   line: Pass[];
   called?: number;
@@ -21,14 +22,15 @@ interface Snapshot {
   count: number;
   ahead: number;
 }
-export function useVisitQueue(owner?: string) {
+export function useVisitQueue(owner: string | undefined, live: boolean) {
   const query = useQuery({
     queryKey: ["queue", owner],
     queryFn: () => api<Snapshot>("queue"),
-    refetchInterval: 4000,
+    refetchInterval: live ? 30000 : 4000,
     retry: 1,
   });
-  const { data } = query;
+  const sessionChanged = !!query.data && query.data.viewer !== (owner ?? null);
+  const data = sessionChanged ? undefined : query.data;
   const current = data?.passes[0];
   const waitMinutes = (data?.ahead ?? 0) * 2;
   const summary =
@@ -36,7 +38,13 @@ export function useVisitQueue(owner?: string) {
       ? { ...current, stage: current.stage, waitMinutes }
       : null;
   useEffect(() => {
-    if (owner && data && !summary) localStorage.removeItem("sompath.offline");
+    if (owner && data && !summary) {
+      try {
+        localStorage.removeItem("sompath.offline");
+      } catch {
+        /* Storage disabled */
+      }
+    }
   }, [owner, data, summary]);
   const last = useRef("");
   useEffect(() => {
@@ -54,14 +62,20 @@ export function useVisitQueue(owner?: string) {
     mutationFn: ({ path, body }: { path: string; body: object }) =>
       api(path, body),
     onSuccess: () => query.refetch().then(() => {}),
-    onError: (e) => toast.error(e.message),
+    networkMode: "always",
+    onError: (e) => {
+      toast.error(e.message);
+      void query.refetch();
+    },
   });
   return {
     data,
     summary,
     waitMinutes,
     error: query.isError,
-    busy: mutation.isPending,
+    sessionChanged,
+    updatedAt: query.dataUpdatedAt,
+    busy: mutation.isPending || query.isPaused || query.isError,
     send: (path: string, body: object) => mutation.mutate({ path, body }),
   };
 }

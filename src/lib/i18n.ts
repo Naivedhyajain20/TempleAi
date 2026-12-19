@@ -18,8 +18,8 @@ export const SITE_COPY = [
     ctaMap: "Campus Map",
     queueHeading: "Check the queue & follow your digital darshan token",
     queueSubtitle:
-      "Try a demo pass and follow your turn while exploring SomPath. This pass does not reserve temple entry.",
-    timingsSummary: "Simulated Virtual Queue",
+      "Join the queue and follow your turn here. This pass does not reserve temple entry.",
+    timingsSummary: "Darshan queue",
     nav: {
       queue: "Queue System",
       guide: "Visitor Guide",
@@ -44,8 +44,8 @@ export const SITE_COPY = [
     ctaMap: "परिसर मानचित्र",
     queueHeading: "कतार की स्थिति और डिजिटल दर्शन टोकन देखें",
     queueSubtitle:
-      "SomPath देखते समय एक डेमो पास आज़माएँ और अपनी बारी का अनुसरण करें। यह पास मंदिर प्रवेश आरक्षित नहीं करता।",
-    timingsSummary: "सिम्युलेटेड वर्चुअल कतार",
+      "कतार में जुड़ें और अपनी बारी देखें। यह पास मंदिर प्रवेश आरक्षित नहीं करता।",
+    timingsSummary: "दर्शन कतार",
     nav: {
       queue: "कतार प्रणाली",
       guide: "यात्री गाइड",
@@ -70,8 +70,8 @@ export const SITE_COPY = [
     ctaMap: "મંદિર નકશો",
     queueHeading: "કતાર તપાસો અને ડિજિટલ દર્શન ટોકન અનુસરો",
     queueSubtitle:
-      "SomPath એક્સપ્લોર કરતી વખતે ડેમો પાસ અજમાવો અને તમારો વારો જુઓ. આ પાસ મંદિર પ્રવેશ અનામત રાખતો નથી.",
-    timingsSummary: "સિમ્યુલેટેડ વર્ચ્યુઅલ કતાર",
+      "કતારમાં જોડાઓ અને તમારો વારો જુઓ. આ પાસ મંદિર પ્રવેશ અનામત રાખતો નથી.",
+    timingsSummary: "દર્શન કતાર",
     nav: {
       queue: "કતાર સિસ્ટમ",
       guide: "મુલાકાતી ગાઇડ",

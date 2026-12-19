@@ -7,7 +7,7 @@
 const saved=JSON.parse(localStorage.getItem('sompath.offline')||'null')
 if(saved&&saved.expires>Date.now()&&saved.image.startsWith('data:image/png;base64,')){
  const image=document.querySelector('#qr'),button=document.querySelector('#clear')
- document.querySelector('#status').textContent='Saved demo pass #'+saved.number+'. Status may have changed. Reconnect to confirm.'
+ document.querySelector('#status').textContent='Saved pass #'+saved.number+'. Status may have changed. Reconnect to confirm.'
  image.src=saved.image; image.hidden=false;button.hidden=false
  button.onclick=()=>{localStorage.removeItem('sompath.offline');location.reload()}
 }

@@ -29,31 +29,26 @@ import { cn } from "@/lib/utils";
 import { useSomPath } from "@/contexts/SomPathContext";
 
 import { useReadings } from "../twin/useReadings";
-import { threshold } from "../twin/observations";
+import { countSites, countTime, crowdSites, freshMinutes } from "../twin/observations";
 
 const AdminOperationsSection = () => {
   const { navigateToSection } = useSomPath();
   const [placeFilter, setPlaceFilter] = useState<"all" | "alerts">("all");
 
-  const { zones: PLACE_CROWD_DATA, readings, error, history } = useReadings();
-  const ranked = [...history].sort((a, b) => b.visitors - a.visitors);
-  const peak = ranked[0];
-  const surges = ranked.filter(point => point.visitors >= threshold);
-  const totalCrowd = PLACE_CROWD_DATA.filter(
-    (z) =>
-      z.id !== "parking-north" &&
-      Boolean(z.capturedAt) === Boolean(readings.length),
-  ).reduce((sum, p) => sum + p.currentCount, 0);
-  const metricZones = PLACE_CROWD_DATA.filter(
-    (z) => Boolean(z.capturedAt) === Boolean(readings.length),
-  );
-  const highAlertPlaces = metricZones.filter(
-    (p) => p.status === "High Alert",
-  ).length;
-  const visiblePlaces =
-    placeFilter === "alerts"
-      ? PLACE_CROWD_DATA.filter((p) => p.status !== "Normal")
-      : PLACE_CROWD_DATA;
+  const updates = useReadings();
+  const { zones, readings, error } = updates;
+  const current = zones.filter(zone => !zone.id.startsWith("parking-"));
+  const alerts = current.filter(zone => zone.status !== "Normal");
+  const visiblePlaces = placeFilter === "alerts" ? alerts : current;
+  const totalCrowd = current.reduce((sum, zone) => sum + zone.currentCount, 0);
+  const [chartZone, setChartZone] = useState("");
+  const selected = crowdSites.find(site => site.id === chartZone)
+    ?? crowdSites.find(site => readings.some(r => r.zone === site.id))
+    ?? crowdSites[0];
+  const history = readings.filter(r => r.zone === selected.id).slice(0, 24).reverse()
+    .map(row => ({ time: countTime(row.captured_at), visitors: row.people }));
+  const threshold = Math.ceil(selected.capacity * .85);
+  const peak = Math.max(0, ...history.map(point => point.visitors));
 
   return (
     <section id="admin-overview" className="py-10 sm:py-14">
@@ -66,14 +61,14 @@ const AdminOperationsSection = () => {
                 <Users className="w-5 h-5" />
               </span>
               <Badge variant="outline" className="text-xs font-semibold">
-                {readings.length ? "Reviewed snapshots" : "Sample dashboard"}
+                Staff operations
               </Badge>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
               Queue & crowd operations
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Call a group, verify a pass or review zone estimates. Sample counts refresh every 15 seconds. Reviewed snapshots keep their original counts.
+              Manage the queue, send visitor notices and publish verified crowd and parking counts.
             </p>
           </div>
 
@@ -103,14 +98,14 @@ const AdminOperationsSection = () => {
           </div>
         </div>
 
-        <StaffDesk />
+        <StaffDesk updates={updates} />
         {error && (
-          <p role="alert">Snapshot history unavailable. Showing sample data.</p>
+          <p role="alert">Count updates unavailable. Check your connection and retry.</p>
         )}
         {readings.length > 0 && (
-          <details open className="liquid-glass-dense rounded-2xl p-5">
+          <details className="liquid-glass-dense rounded-2xl p-5">
             <summary className="font-semibold cursor-pointer">
-              Snapshot history · {readings.length}{" "}
+              Recent count history · {readings.length}{" "}
               {readings.length === 1 ? "reading" : "readings"}
             </summary>
             <div className="mt-3 max-h-52 overflow-auto">
@@ -120,22 +115,26 @@ const AdminOperationsSection = () => {
                   className="flex flex-wrap gap-2 justify-between py-2 border-b text-sm"
                 >
                   <span>
-                    {PLACE_CROWD_DATA.find((z) => z.id === r.zone)?.place}
+                    {countSites.find((z) => z.id === r.zone)?.place ?? r.zone}
                   </span>
-                  <time>{new Date(r.captured_at).toLocaleString()}</time>
-                  <strong>{r.people} people</strong>
+                  <time dateTime={r.captured_at}>{countTime(r.captured_at)}</time>
+                  <strong>{r.people} {r.zone.startsWith("parking-") ? "occupied spaces" : "people"}</strong>
                 </div>
               ))}
             </div>
           </details>
         )}
+        <div className="space-y-1">
+          <h3 className="text-lg font-semibold">Crowd observations</h3>
+          <p className="text-sm text-muted-foreground">Counts stay on visitor maps for {freshMinutes} minutes. Capacity thresholds are illustrative.</p>
+        </div>
         <div className="campus-stats grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 tabular-data">
           <div className="liquid-glass-dense rounded-2xl p-5 space-y-1">
             <div className="text-xs text-muted-foreground">
-              {readings.length ? "Snapshot counts" : "Sample counts"}
+              Recent counts
             </div>
             <div className="text-3xl font-bold">
-              {totalCrowd.toLocaleString()}
+              {current.length ? totalCrowd.toLocaleString() : "—"}
             </div>
             <div className="text-xs text-muted-foreground">
               Sum by zone, excluding parking. Visitors may overlap.
@@ -144,24 +143,22 @@ const AdminOperationsSection = () => {
 
           <div className="liquid-glass-dense rounded-2xl p-5 space-y-1">
             <div className="text-xs text-muted-foreground">
-              {readings.length ? "High snapshot counts" : "High sample counts"}
+              High occupancy
             </div>
             <div className="text-3xl font-bold text-destructive">
-              {highAlertPlaces}
+              {current.length ? current.filter(zone => zone.status === "High Alert").length : "—"}
             </div>
             <div className="text-xs text-muted-foreground">
-              At least 85% of sample capacity
+              At least 85% of capacity
             </div>
           </div>
 
           <div className="liquid-glass-dense rounded-2xl p-5 space-y-1">
             <div className="text-xs text-muted-foreground">
-              {readings.length
-                ? "Reviewed zones at capacity"
-                : "Sample zones at capacity"}
+              Zones at capacity
             </div>
-            <div className="text-3xl font-bold text-success">
-              {metricZones.filter((p) => p.currentCount >= p.capacity).length}
+            <div className="text-3xl font-bold">
+              {current.length ? current.filter((p) => p.currentCount >= p.capacity).length : "—"}
             </div>
             <div className="text-xs text-muted-foreground">
               At or above 100%
@@ -169,32 +166,25 @@ const AdminOperationsSection = () => {
           </div>
 
           <div className="liquid-glass-dense rounded-2xl p-5 space-y-1">
-            <div className="text-xs text-muted-foreground">Sample peak</div>
-            <div className="text-3xl font-bold text-primary">{peak.time}</div>
-            <div className="text-xs text-muted-foreground">
-              {peak.visitors.toLocaleString()} simulated visitors
-            </div>
+            <div className="text-xs text-muted-foreground">Coverage</div>
+            <div className="text-3xl font-bold">{current.length} / {crowdSites.length}</div>
+            <div className="text-xs text-muted-foreground">Zones with recent counts</div>
           </div>
         </div>
 
-        {/* Hourly Crowd Numbers + Time Alerts */}
         <div className="grid xl:grid-cols-12 gap-6 items-stretch">
           <div className="xl:col-span-8 liquid-glass-dense rounded-3xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-bold text-base flex items-center gap-2">
-                  <Clock3 className="w-4 h-4 text-primary" aria-hidden="true" />
-                  Simulated visitors by time of day
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Simulated hourly visitor count across the campus
-                </p>
-              </div>
-              <Badge variant="outline" className="text-xs tabular-data">
-                Threshold: {threshold.toLocaleString()}
-              </Badge>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-bold text-base flex items-center gap-2">
+                <Clock3 className="w-4 h-4 text-primary" aria-hidden="true" />
+                Recorded counts by place
+              </h3>
+              <select className="w-full min-w-0 sm:w-auto max-w-full rounded-xl border bg-background px-3 min-h-11 text-sm" aria-label="Count history for" value={selected.id} onChange={e => setChartZone(e.target.value)}>
+                {crowdSites.map(site => <option key={site.id} value={site.id}>{site.place}</option>)}
+              </select>
             </div>
-
+            {history.length === 0 ? <p className="text-sm text-muted-foreground">No counts recorded here yet.</p> : <>
+            <p className="text-sm text-muted-foreground">Latest {history.length} {history.length === 1 ? "reading" : "readings"} · Peak {peak.toLocaleString()} · High occupancy at {threshold.toLocaleString()}</p>
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
@@ -221,6 +211,7 @@ const AdminOperationsSection = () => {
                   />
                   <XAxis
                     dataKey="time"
+                    minTickGap={35}
                     tick={{ fontSize: 12 }}
                     stroke="currentColor"
                     opacity={0.65}
@@ -252,7 +243,9 @@ const AdminOperationsSection = () => {
                     }}
                   />
                   <Area
-                    type="monotone"
+                    type="linear"
+                    dot={{ r: 3 }}
+                    isAnimationActive={false}
                     dataKey="visitors"
                     stroke="#F97316"
                     strokeWidth={2.5}
@@ -262,6 +255,7 @@ const AdminOperationsSection = () => {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
+            </>}
           </div>
 
           {/* Time-Stamped Crowd Alerts */}
@@ -269,18 +263,18 @@ const AdminOperationsSection = () => {
             <div className="space-y-4">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <Bell className="w-4 h-4 text-primary" aria-hidden="true" />
-                Sample surge alerts
+                Occupancy alerts
               </h3>
               <div className="space-y-3">
-                {surges.length === 0 && <p className="text-sm">All sample periods are below the threshold.</p>}
-                {surges.map(point => (
-                  <div key={point.time} className="p-3.5 rounded-2xl border border-border bg-background/60 space-y-1">
-                    <div className="flex flex-wrap justify-between text-sm font-semibold tabular-data">
-                      <span>{point.time}</span>
-                      <span className="text-primary">{point.visitors.toLocaleString()} visitors</span>
+                {alerts.length === 0 && <p className="text-sm">{current.length ? "No busy zones among the recent counts." : "No recent counts available."}</p>}
+                {alerts.map(site => (
+                  <div key={site.id} className="p-3.5 rounded-2xl border border-border bg-background/60 space-y-1">
+                    <div className="flex flex-wrap justify-between text-sm font-semibold tabular-data gap-2">
+                      <span>{site.place}</span>
+                      <span className="text-primary">{site.currentCount.toLocaleString()} · {site.status}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {(point.visitors - threshold).toLocaleString()} above the sample threshold
+                      {countTime(site.capturedAt)}
                     </p>
                   </div>
                 ))}
@@ -305,10 +299,10 @@ const AdminOperationsSection = () => {
             <div>
               <h3 className="text-lg font-bold flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary" aria-hidden="true" />
-                Crowd by Place (Main Gate, Washrooms &amp; Campus Zones)
+                Recent counts by place
               </h3>
               <p className="text-xs text-muted-foreground">
-                Latest estimates against sample zone capacities
+                Counts include manual checks and staff-reviewed camera estimates.
               </p>
             </div>
 
@@ -331,7 +325,7 @@ const AdminOperationsSection = () => {
                   />
                 )}
                 <span className="relative z-10">
-                  All Places ({PLACE_CROWD_DATA.length})
+                  All Places ({current.length})
                 </span>
               </button>
               <button
@@ -353,13 +347,14 @@ const AdminOperationsSection = () => {
                 )}
                 <span className="relative z-10">
                   Busy / Alerts (
-                  {PLACE_CROWD_DATA.filter((p) => p.status !== "Normal").length}
+                  {alerts.length}
                   )
                 </span>
               </button>
             </div>
           </div>
 
+          {visiblePlaces.length === 0 && <p className="text-sm text-muted-foreground">{updates.pending ? "Checking counts…" : current.length ? "No busy zones." : "No recent counts to display."}</p>}
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
             {visiblePlaces.map((item) => {
               const pct = Math.round((item.currentCount / item.capacity) * 100);
@@ -375,10 +370,7 @@ const AdminOperationsSection = () => {
                       <div className="font-bold text-sm">{item.place}</div>
                       <div className="text-xs text-muted-foreground">
                         {item.zoneGroup} ·{" "}
-                        {item.capturedAt
-                          ? "Snapshot · " +
-                            new Date(item.capturedAt).toLocaleString()
-                          : "Sample"}
+                        {countTime(item.capturedAt)}
                       </div>
                     </div>
                     <Badge
@@ -434,15 +426,6 @@ const AdminOperationsSection = () => {
                     </div>
                   </div>
 
-                  <div className="text-xs text-muted-foreground flex items-center justify-between pt-1">
-                    <span>Flow: {item.flowRate}</span>
-                  </div>
-
-                  {item.alertText && (
-                    <div className="text-xs p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-foreground/90">
-                      {item.alertText}
-                    </div>
-                  )}
                 </div>
               );
             })}

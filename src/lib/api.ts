@@ -1,34 +1,38 @@
-import { clearPreview, previewRequest, shouldPreview } from "./previewLogin";
-
+// Every phone uses the same server. Never create a local session or pass on a failed request.
 export async function api<T = void>(
   path: string,
-  data: object = {},
+  body: object = {},
 ): Promise<T> {
-  const body = data as Record<string, unknown>;
-  if (shouldPreview(path, body)) return previewRequest(path, body) as T;
-  let response: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    response = await fetch("/api/" + path, {
+    const response = await fetch("/api/" + path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify(body),
+      signal: controller.signal,
+      cache: "no-store",
     });
-  } catch {
-    if (path === "otp") return previewRequest(path, body) as T;
-    throw Error("SomPath server unavailable. Check your connection.");
-  }
-  if (!response.headers.get("content-type")?.includes("application/json")) {
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw Error(
+        "Unable to reach SomPath. Open the shared server link and try again.",
+      );
+    }
+    const result = await response.json();
+    if (!response.ok)
+      throw Error(result.error || "Unable to complete request.");
+    return result;
+  } catch (error) {
     if (
-      path === "otp" &&
-      (response.ok || [404, 405, 501].includes(response.status))
+      controller.signal.aborted ||
+      error instanceof TypeError ||
+      error instanceof SyntaxError
     )
-      return previewRequest(path, body) as T;
-    throw Error("This feature requires the SomPath server.");
+      throw Error(
+        "Connection interrupted. Check your network and refresh before retrying.",
+      );
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error || "Unable to complete request");
-  if (["otp", "verify", "admin", "login", "signup"].includes(path))
-    clearPreview();
-  return result;
 }

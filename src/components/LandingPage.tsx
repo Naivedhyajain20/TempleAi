@@ -1,6 +1,6 @@
 import templeDusk from "@/assets/temple-dusk.webp";
 import { timings, accessInfo } from "./visitInfo";
-import { useSimulation } from "./twin/useSimulation";
+import { useReadings } from "./twin/useReadings";
 import { useState } from "react";
 import {
   AnimatePresence,
@@ -125,12 +125,12 @@ const DEMO_TABS: { id: DemoTab; label: string; icon: typeof Ticket }[] = [
 
 const LandingPage = () => {
   const reducedMotion = useReducedMotion();
-  const { enterUserPortal, enterAdminPortal, activeQueueSummary, user, language, setLanguage } = useSomPath();
+  const { enterUserPortal, enterAdminPortal, activeQueueSummary, queue, user, language, setLanguage } = useSomPath();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const { zones } = useSimulation();
+  const { zones, pending, error } = useReadings();
   const [ticket] = useState(() => 100 + Math.floor(Math.random() * 900));
   const [ahead] = useState(() => 1 + Math.floor(Math.random() * 8));
-  const previewZones = zones.slice(0, 4).map(zone => ({
+  const previewZones = zones.map(zone => ({
     name: zone.place,
     pct: Math.round(100 * zone.currentCount / zone.capacity),
     count: `${zone.currentCount} / ${zone.capacity}`,
@@ -245,7 +245,7 @@ const LandingPage = () => {
             className="rounded-full min-h-[36px] sm:min-h-[44px] max-w-[clamp(4.25rem,20vw,12rem)] px-3.5 sm:px-5 text-xs font-semibold cursor-pointer"
           >
             <span className="truncate">
-              {user && user.authMethod !== "guest"
+              {user
                 ? user.name.split(" ")[0]
                 : ["Sign In", "लॉगिन", "લૉગિન"][language]}
             </span>
@@ -297,6 +297,12 @@ const LandingPage = () => {
                 {copy.heroSubtitle}
               </motion.p>
 
+              {(queue.data?.notice || queue.data?.paused) && (
+                <div role="status" className="mx-auto mb-5 max-w-xl break-words rounded-xl border border-white/20 bg-black/60 p-3 text-sm text-white">
+                  {queue.data.paused && <strong>{["Queue paused","कतार रुकी है","કતાર રોકાઈ છે"][language]} · </strong>}
+                  {queue.data.notice}
+                </div>
+              )}
               <motion.div variants={FADE_UP_ITEM} className="actions">
                 <motion.div
                   whileHover={{ y: -2 }}
@@ -344,7 +350,7 @@ const LandingPage = () => {
                     ? "#" + activeQueueSummary.number + " · " + (activeQueueSummary.stage === "called"
                       ? ["Called", "बुलाया गया", "બોલાવ્યા"][language]
                       : activeQueueSummary.waitMinutes + [" min", " मिनट", " મિનિટ"][language])
-                    : ["Demo token & wait", "टोकन और प्रतीक्षा", "ટોકન અને રાહ"][language],
+                    : ["Token & wait", "टोकन और प्रतीक्षा", "ટોકન અને રાહ"][language],
                   action: () => enterUserPortal("queue-management"),
                 },
                 {
@@ -921,7 +927,7 @@ const LandingPage = () => {
                         Admin Place &amp; Time Console
                       </h3>
                       <p className="text-sm text-muted-foreground leading-relaxed">
-                        Compare zone counts, review snapshots and assign teams in a local drill. Sample counts update every 15 seconds.
+                        These counts come from staff updates in the last 15 minutes. Parking counts show occupied spaces.
                       </p>
                       <Button
                         type="button"
@@ -934,6 +940,7 @@ const LandingPage = () => {
                     </div>
 
                     <div className="lg:col-span-7 liquid-glass-dense rounded-2xl p-5 space-y-3 text-xs tabular-data">
+                      {previewZones.length === 0 && <p>{pending ? "Loading counts…" : error ? "Counts unavailable" : "No recent staff counts"}</p>}
                       {previewZones.map((place, idx) => (
                         <div key={place.name} className="space-y-1">
                           <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
@@ -945,7 +952,7 @@ const LandingPage = () => {
                           <div className="h-2 rounded-full bg-muted overflow-hidden">
                             <motion.div
                               initial={{ scaleX: 0 }}
-                              animate={{ scaleX: place.pct / 100 }}
+                              animate={{ scaleX: Math.min(1,place.pct / 100) }}
                               transition={{
                                 ...SPRING_GENTLE,
                                 delay: idx * 0.06,
@@ -1110,7 +1117,7 @@ const LandingPage = () => {
           <DialogHeader className="sr-only">
             <DialogTitle>Sign in to SomPath</DialogTitle>
             <DialogDescription>
-              Login or sign up with Phone OTP or Email
+              Sign in with your assigned mobile number and PIN.
             </DialogDescription>
           </DialogHeader>
           <AuthForm onAuthenticated={() => setAuthDialogOpen(false)} />

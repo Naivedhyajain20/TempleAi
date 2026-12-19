@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useSomPath } from "@/contexts/SomPathContext";
 
 import { categories, places } from "../twin/places";
+import { countTime, freshMinutes } from "../twin/observations";
 import { useReadings } from "../twin/useReadings";
 
 const createPinIcon = (color: string, active: boolean) =>
@@ -61,7 +62,7 @@ function MapViewportController({
 }
 
 const TempleMapSection = () => {
-  const { selectedFacilityId, setSelectedFacilityId, portalMode } =
+  const { selectedFacilityId, setSelectedFacilityId, portalMode, language } =
     useSomPath();
   const [viewMode, setViewMode] = useState<"2d" | "3d">("3d");
   const [showOverlay, setShowOverlay] = useState(true);
@@ -72,7 +73,7 @@ const TempleMapSection = () => {
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [tileError, setTileError] = useState(false);
 
-  const { zones } = useReadings();
+  const { zones, error, pending } = useReadings();
   // Project the illustrative model onto the campus at its shrine anchor.
   const CAMPUS_FACILITIES = useMemo(
     () =>
@@ -86,14 +87,13 @@ const TempleMapSection = () => {
         const intensity = zone ? zone.currentCount / zone.capacity : null;
         return {
           id: p.id,
-          name: p.label,
+          name: p.labels[language],
           category: categories[p.category],
           description: p.description,
           coords,
           intensity,
-          source: zone?.capturedAt
-            ? "Snapshot · " + new Date(zone.capturedAt).toLocaleString()
-            : "Sample",
+          count: zone ? zone.currentCount + (zone.id === "parking-north" ? " occupied spaces" : " people") : null,
+          source: zone ? countTime(zone.capturedAt) : null,
           crowdLevel: !zone
             ? "—"
             : zone.status === "High Alert"
@@ -110,9 +110,9 @@ const TempleMapSection = () => {
                 : "#10b981",
         };
       }),
-    [zones],
+    [zones, language],
   );
-  const DEMO_OVERLAY_ZONES = CAMPUS_FACILITIES.filter(
+  const mapCounts = CAMPUS_FACILITIES.filter(
     (p) => p.intensity !== null,
   );
   const activeFacilityId = selectedFacilityId || "sanctum";
@@ -155,7 +155,7 @@ const TempleMapSection = () => {
       },
       () => {
         setLocationNotice(
-          "Location access denied or unavailable. Showing demo campus map.",
+          "Location access denied or unavailable. Showing campus map.",
         );
       },
       { timeout: 6000 },
@@ -233,6 +233,23 @@ const TempleMapSection = () => {
       className="scroll-mt-20 px-2 sm:px-5 max-w-[1700px] mx-auto space-y-3"
     >
       {toolbar}
+      <div role="status" className="px-2 text-sm text-muted-foreground">
+        {error ? "Count updates unavailable. Check the connection." : pending ? "Checking updates…" :
+          mapCounts.length ? (
+            <details>
+              <summary className="cursor-pointer py-2 font-semibold">Staff counts · {mapCounts.length} {mapCounts.length === 1 ? "location" : "locations"} in the last {freshMinutes} minutes</summary>
+              <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 py-2">
+                {mapCounts.map(facility => <li key={facility.id}>
+                  <button type="button" className="text-left rounded-xl p-3 bg-card border w-full text-foreground" onClick={() => handleSelectFacility(facility.id)}>
+                    <span className="font-semibold">{facility.name} · {facility.count}</span>
+                    <span className="block text-xs text-muted-foreground">{facility.source}</span>
+                  </button>
+                </li>)}
+              </ul>
+              <p className="text-xs">Capacity thresholds and map positions are illustrative. Follow posted signs.</p>
+            </details>
+          ) : "No staff counts in the last " + freshMinutes + " minutes."}
+      </div>
       {locationNotice && viewMode === "2d" && (
         <p className="text-sm px-2" role="status">
           {locationNotice}
@@ -357,7 +374,7 @@ const TempleMapSection = () => {
                               : "text-muted-foreground",
                           )}
                         >
-                          {facility.description}
+                          {facility.count ? facility.count + " · " + facility.source : facility.description}
                         </p>
                       </button>
                     );
@@ -403,7 +420,7 @@ const TempleMapSection = () => {
                   <MapViewportController center={mapCenter} zoom={18} />
 
                   {showOverlay &&
-                    DEMO_OVERLAY_ZONES.map((z, idx) => {
+                    mapCounts.map((z) => {
                       const color =
                         z.intensity >= 0.85
                           ? "#ef4444"
@@ -412,7 +429,7 @@ const TempleMapSection = () => {
                             : "#10b981";
                       return (
                         <Circle
-                          key={idx}
+                          key={z.id}
                           center={z.coords}
                           radius={12 + Math.min(z.intensity, 1) * 14}
                           pathOptions={{
@@ -426,7 +443,7 @@ const TempleMapSection = () => {
                             <div className="text-xs font-semibold">
                               {z.name}
                             </div>
-                            <div className="text-[11px]">{z.source}</div>
+                            <div className="text-[11px]">{z.count} · {z.source}</div>
                           </Popup>
                         </Circle>
                       );
@@ -445,6 +462,7 @@ const TempleMapSection = () => {
                         <div className="text-xs space-y-0.5">
                           <div className="font-bold">{f.name}</div>
                           <div>{f.description}</div>
+                          {f.count && <div>{f.count} · {f.source}</div>}
                         </div>
                       </Popup>
                     </Marker>

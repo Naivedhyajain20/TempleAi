@@ -1,3 +1,4 @@
+import { useSomPath } from "@/contexts/SomPathContext";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Mail, Building2, MapPin, Send, CircleCheck, Phone, FileEdit } from "lucide-react";
@@ -31,6 +32,7 @@ const contactSchema = z.object({
 });
 
 const ContactSection = () => {
+  const {user, setAuthModalOpen} = useSomPath();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -68,6 +70,7 @@ const ContactSection = () => {
 
   const handleConfirmSend = async () => {
     if (isSubmitting) return;
+    if (!user) { setAuthModalOpen(true); return; }
     setValidationError(null);
 
     const parsed = contactSchema.safeParse(formData);
@@ -89,7 +92,7 @@ const ContactSection = () => {
     } catch (error) {
       // Preserve draft so user never loses typed details on network/backend error
       setStep("edit");
-      const msg =
+      const msg = error instanceof Error ? error.message :
         "The enquiry service is unavailable. Your draft is still here. Retry later or copy it before leaving.";
       setValidationError(msg);
       toast.error("Failed to send message", {
@@ -356,7 +359,7 @@ const ContactSection = () => {
               <div>
                 <h4 className="font-semibold text-sm">Temple enquiries</h4>
                 <a href="https://somnath.org/faq/" className="underline text-sm">Shree Somnath Trust FAQ</a>
-                <p className="text-xs mt-2">The SomPath demo form is separate from the Trust.</p>
+                <p className="text-xs mt-2">The SomPath form is separate from the Trust.</p>
               </div>
             </div>
             <div className="liquid-glass-dense rounded-2xl p-4 flex items-start gap-3.5">

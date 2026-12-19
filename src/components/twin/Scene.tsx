@@ -581,7 +581,7 @@ export default function Scene(props: SceneProps) {
       {people && (
         <Walkers
           count={Math.round(
-            Math.min(quality ? 170 : 55, crowd.zones[0].load * 130),
+            Math.min(quality ? 170 : 55, (crowd.zones[0]?.load ?? 0) * 130),
           )}
           moving={moving}
         />

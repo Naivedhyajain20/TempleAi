@@ -28,7 +28,7 @@ const copy = [
     "Paused",
     "Open map",
     "Alerts",
-    "Demo pass only. Follow on-site instructions.",
+    "Queue pass only. Follow on-site instructions.",
   ],
   [
     "अभी दर्शन",
@@ -49,7 +49,7 @@ const copy = [
     "रुकी हुई",
     "नक्शा खोलें",
     "सूचनाएँ",
-    "केवल डेमो पास। मंदिर के निर्देशों का पालन करें।",
+    "केवल कतार पास। मंदिर के निर्देशों का पालन करें।",
   ],
   [
     "હાલમાં",
@@ -70,7 +70,7 @@ const copy = [
     "વિરામ",
     "નકશો ખોલો",
     "સૂચનાઓ",
-    "ફક્ત ડેમો પાસ. સ્થળ પરની સૂચનાઓ અનુસરો.",
+    "ફક્ત કતાર પાસ. સ્થળ પરની સૂચનાઓ અનુસરો.",
   ],
 ];
 function savePass(number: number) {
@@ -83,7 +83,7 @@ function savePass(number: number) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "black";
   ctx.font = "18px system-ui";
-  ctx.fillText("SomPath demo #" + number, 18, 32);
+  ctx.fillText("SomPath #" + number, 18, 32);
   ctx.drawImage(qr, 0, 54);
   const image = canvas.toDataURL();
   const a = document.createElement("a");
@@ -178,7 +178,7 @@ export default function QueueDemo() {
                 name="label"
                 required
                 maxLength={40}
-                defaultValue={user.name.slice(0, 40)}
+                defaultValue={user.name === "Devotee" ? "" : user.name.slice(0, 40)}
               />
             </label>
             <div className="grid sm:grid-cols-2 gap-3">
@@ -262,8 +262,12 @@ export default function QueueDemo() {
           <div className="flex gap-2 justify-center flex-wrap">
             <Button
               onClick={() => {
-                savePass(pass.number);
-                setHint("Saved on this device for offline use.");
+                try {
+                  savePass(pass.number);
+                  setHint("Saved on this device for offline use.");
+                } catch {
+                  setHint("Offline storage unavailable. Keep a screenshot of your pass.");
+                }
               }}
             >
               <Download />

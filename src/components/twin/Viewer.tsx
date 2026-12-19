@@ -1,4 +1,6 @@
 import { useCallback, useState, useRef, useEffect, Suspense, useMemo } from "react";
+import { useSimulation } from "./useSimulation";
+import { countTime, freshMinutes } from "./observations";
 import { useReadings } from "./useReadings";
 import { Canvas } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
@@ -59,10 +61,12 @@ export default function Viewer({
     dashboard ? places.find((p) => p.id === selectedHotspotId) : undefined,
   );
   const [flight, fly] = useState<Flight>({ index: 0, place: selected });
-  const {zones,readings,history,waiting,parking} = useReadings();
+  const { zones, error, pending } = useReadings(Boolean(dashboard));
+  const simulation = useSimulation(!dashboard);
+  const { history } = simulation;
   const [layers, setLayers] = useState(defaults),
     [labels, setLabels] = useState(true),
-    [heat, setHeat] = useState(location.hash === "#staff-map"),
+    [heat, setHeat] = useState(Boolean(dashboard)),
     [people, setPeople] = useState(false);
   const [time, setTime] = useState(0),
     [rotate, setRotate] = useState(false),
@@ -73,7 +77,12 @@ export default function Viewer({
     [loaded, setLoaded] = useState(false);
   const [festival, setFestival] = useState(false),
     [hour, setHour] = useState(2);
-  const crowd = useMemo(() => snapshot(hour, festival, {zones,history,waiting,parking}), [hour, festival, zones,history,waiting,parking]);
+  const crowd = useMemo(
+    () => snapshot(hour, festival, simulation, dashboard ? zones : undefined),
+    [hour, festival, simulation, dashboard, zones],
+  );
+  const countStatus = error ? "Counts unavailable" : pending ? "Checking updates…" :
+    crowd.zones.length ? "Staff counts" : "No recent counts";
   const results = matchPlaces(query);
   const visible = places
     .filter((p) => layers[p.category])
@@ -120,7 +129,7 @@ export default function Viewer({
     if (i === 0) setLayers((old) => old.map((v, j) => j === 0 || v));
     if (i === 7) {
       setHeat(true);
-      setPeople(true);
+      setPeople(!dashboard);
     }
     if (i === 10) setLayers((old) => old.map((v, j) => j < 2 || v));
   }
@@ -271,7 +280,7 @@ export default function Viewer({
           </Suspense>
         </Canvas>
         {!loaded && <Loading />}
-        <div className="tw-state">{readings.length ? "Snapshots + samples" : "Simulation"} / Illustrative map</div>
+        <div className="tw-state">{dashboard ? countStatus : "Simulation"} / Illustrative map</div>
         <div className="tw-pins" ref={setPanel}>
           {labels &&
             visible.map((p) => (
@@ -342,7 +351,7 @@ export default function Viewer({
                   }),
                 )}
                 {check("Crowd heatmap", heat, () => setHeat(!heat))}
-                {check("Simulated devotees", people, () => setPeople(!people))}
+                {!dashboard && check("Simulated devotees", people, () => setPeople(!people))}
                 {check("3D labels", labels, () => setLabels(!labels))}
                 {check("Night lighting", time === 2, () =>
                   setTime(time === 2 ? 0 : 2),
@@ -389,7 +398,11 @@ export default function Viewer({
             )}
             {tab === 3 && (
               <>
-                {readings.length > 0 && <p>Reviewed zones keep their snapshot counts when changing the simulation.</p>}
+                {check("Heatmap", heat, () => setHeat(!heat))}
+                {dashboard ? <>
+                  <p>{countStatus} · Last {freshMinutes} minutes. Capacities are illustrative.</p>
+                  {activeQueueSummary && <strong>Your queue estimate · {activeQueueSummary.waitMinutes} min</strong>}
+                </> : <>
                 <p>Simulated day / {history[hour].time}</p>
                 <input
                   type="range"
@@ -404,7 +417,6 @@ export default function Viewer({
                   setPeople(true);
                   setHeat(true);
                 })}
-                {check("Heatmap", heat, () => setHeat(!heat))}
                 {check("Show visitors", people, () => setPeople(!people))}
                 <strong>Daily trend</strong>
                 <div className="tw-trend">
@@ -436,18 +448,22 @@ export default function Viewer({
                     ? "Current demo token"
                     : "Assumes 12 people per minute"}
                 </p>
+                </>}
                 {crowd.zones.map(({ p, color, count, capacity, capturedAt }) => (
                   <button
                     key={p.id}
                     style={{ borderLeft: "4px solid " + color }}
                     onClick={() => select(p)}
                   >
-                    {p.labels[lang]} {count}/{capacity} {capturedAt ? "· Snapshot" : "· Sample"}
+                    <span>
+                      {p.labels[lang]} · {count}/{capacity}{p.zone === "parking-north" && " occupied spaces"}
+                      <small className="block">{capturedAt ? countTime(capturedAt) : "Sample"}</small>
+                    </span>
                   </button>
                 ))}
                 <p>
                   {crowd.zones.some((z) => z.load > 0.85)
-                    ? "High simulated demand. Allow extra time and ask staff about assisted access."
+                    ? "High estimated occupancy. Allow extra time and ask staff about assisted access."
                     : "Follow posted routes and keep accessible paths clear."}
                 </p>
               </>
@@ -472,9 +488,11 @@ export default function Viewer({
           </header>
           <small>{categories[selected.category]}</small>
           <p>{selected.description}</p>
+          {dashboard && selected.zone && !zone && <p>No recent count for this location.</p>}
           {zone && (
             <strong>
-              {zone.capturedAt ? "Snapshot · "+new Date(zone.capturedAt).toLocaleString()+" · " : "Simulation "}{zone.count} / {zone.capacity}
+              {zone.capturedAt ? countTime(zone.capturedAt) : "Simulation"} · {zone.count} / {zone.capacity}
+              {zone.p.zone === "parking-north" ? " occupied spaces" : " people"}
             </strong>
           )}
           <p>

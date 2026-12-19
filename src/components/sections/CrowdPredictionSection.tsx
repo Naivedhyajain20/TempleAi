@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { presets, type Detection, type Mode } from "@/lib/crowd/count";
 
+import { crowdSites } from "../twin/observations";
 import { useReadings } from "../twin/useReadings";
 import { useSomPath } from "@/contexts/SomPathContext";
 
@@ -35,7 +36,7 @@ interface Scan {
 }
 
 const CrowdPredictionSection = () => {
-  const { zones, publish } = useReadings();
+  const { publish } = useReadings();
   const { navigateToSection } = useSomPath();
   const [zone, setZone] = useState("");
   const [captured, setCaptured] = useState("");
@@ -773,10 +774,8 @@ const CrowdPredictionSection = () => {
                       onChange={(e) => setZone(e.target.value)}
                     >
                       <option value="">Select one zone</option>
-                      {zones
-                        .filter(
-                          (z) => !["washrooms", "parking-north"].includes(z.id),
-                        )
+                      {crowdSites
+                        .filter(z => z.id !== "washrooms")
                         .map((z) => (
                           <option key={z.id} value={z.id}>
                             {z.place}
